@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>덧칠된 세계</title>
+<meta name="claude:search" content="점수를 써서 선택지를 고르는 한국어 인터랙티브 CYOA(쵸아) 엔진 초안과 샘플 시나리오. 카드를 누르면 종이 위에 물감이 덧칠되고, 점수·요구조건·양립 불가·중복 선택이 계산된다. 고른 결과는 텍스트로 복사한다. 종이 질감 바탕에 붓질과 개구체 손글씨.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#24211f;--pencil:#5f5953;--paper:#f1eee8;
+  --tooth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.16' numOctaves='4' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1' diffuseConstant='1.1' lighting-color='%23f6f2ea'%3E%3CfeDistantLight azimuth='225' elevation='62'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23t)'/%3E%3C/svg%3E")}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;word-spacing:-.12em;background:var(--paper) var(--tooth);color:var(--ink);font:400 20px/1.4 Gaegu,"Nanum Pen Script",cursive,sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+h1,h2,p{margin:0}
+.text{white-space:pre-line}
+header img{display:block;width:100%;height:clamp(280px,48vh,520px);object-fit:cover}
+header div,.row{max-width:1240px;margin:auto;padding-inline:max(5vw,18px)}
+header div{padding-top:14px}
+h1{font-size:clamp(50px,9vw,84px);line-height:1}
+header p{max-width:34em;margin-top:10px;font-size:22px}
+.row{padding-top:56px}
+.row>p{margin-block:14px 22px;color:var(--pencil)}
+.row:nth-of-type(6n+1){--paint:#7dbbe6}.row:nth-of-type(6n+2){--paint:#f6c244}.row:nth-of-type(6n+3){--paint:#f3906b}
+.row:nth-of-type(6n+4){--paint:#f2a3b8}.row:nth-of-type(6n+5){--paint:#b6b0a6}.row:nth-of-type(6n){--paint:#8cc99b}
+h2{position:relative;isolation:isolate;width:fit-content;padding:8px 40px 8px 0;font-size:40px;line-height:1.05}
+h2 .coat{inset:0 0 0 -12vw}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:26px 24px}
+.card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:16px 18px;background:none;border:0;text-align:left}
+.card::before{content:"";position:absolute;inset:0;z-index:-2;border:2px solid var(--pencil);border-radius:255px 15px 225px 15px/15px 225px 15px 255px}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.card strong{font-size:27px;line-height:1.1}
+.tags{display:flex;flex-wrap:wrap;gap:2px 14px;font-weight:700}
+.tags i{font-style:normal;font-weight:400}
+.locked{color:var(--pencil);cursor:not-allowed}
+.locked::before{border-style:dashed;opacity:.6}
+.locked img{filter:grayscale(1);opacity:.55}
+.coat{position:absolute;inset:-9px -11px;z-index:-1;background:var(--paint);-webkit-mask-size:100% 100%;mask-size:100% 100%;clip-path:inset(0 100% 0 0);transition:clip-path .45s cubic-bezier(.3,.1,.2,1)}
+.coat.on{clip-path:inset(0)}
+.coat+.coat{background-color:color-mix(in srgb,var(--paint),#fff 38%);inset:4px -14px -12px 2px}
+.coat+.coat+.coat{background-color:color-mix(in srgb,var(--paint),#f3906b 60%);inset:-12px 6px 2px -14px}
+.step{display:flex;align-items:center;gap:14px;margin-top:auto;font-weight:700}
+.step button,.bar button,dialog button{min-width:48px;min-height:48px;padding:4px 18px;background:var(--paper);border:2px solid var(--ink);border-radius:20px 8px 22px 9px/9px 22px 8px 20px;font-weight:700;font-size:22px;line-height:1}
+footer{padding:56px max(5vw,18px) 40px;text-align:center;color:var(--pencil)}
+.bar{position:sticky;bottom:0;z-index:5;background:#fbfaf7;border-top:2px solid var(--ink)}
+.bar>div{display:flex;align-items:center;gap:6px 22px;max-width:1240px;margin:auto;padding:8px max(5vw,18px)}
+.bar b{font-size:32px;line-height:1;margin-left:4px}
+.bar button{margin-left:auto;background:var(--ink);color:#fbfaf7}
+#say{display:block;padding:8px max(5vw,18px);background:#f6c244;font-weight:700;text-align:center}
+#say:empty{padding:0}
+dialog{width:min(560px,calc(100vw - 28px));padding:22px;background:var(--paper) var(--tooth);color:var(--ink);border:2px solid var(--ink)}
+dialog::backdrop{background:#24211fa6}
+dialog h2{padding:0;font-size:34px}
+textarea{display:block;width:100%;height:46vh;margin-block:12px;padding:12px;background:#fbfaf7;border:2px solid var(--pencil);border-radius:0;line-height:1.35;resize:none}
+dialog div{display:flex;flex-wrap:wrap;gap:10px}
+@media(prefers-reduced-motion:reduce){.coat{transition:none}}
+</style>
+</head>
+<body>
+<header id="head"></header>
+<main id="rows"></main>
+<footer>엔진 시험용 샘플 시나리오입니다. 내용은 cyoa.js에서 갈아 끼웁니다.</footer>
+<div class="bar"><output id="say"></output><div><span id="points"></span><button id="open">내 그림</button></div></div>
+<dialog id="build" aria-labelledby="build-title">
+  <h2 id="build-title">내 그림</h2>
+  <textarea id="build-text" readonly aria-label="고른 결과"></textarea>
+  <div><button id="copy" autofocus>복사</button><button id="reset">전부 긁어내기</button><button id="close">닫기</button></div>
+</dialog>
+<script src="engine.js"></script>
+<script src="cyoa.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const engine = createEngine(CYOA);
+document.title = CYOA.title;
+const KEY = 'cyoa:' + CYOA.id;
+
+let picks = {};
+try { picks = engine.restore(JSON.parse(localStorage.getItem(KEY))); } catch {} // 저장소가 막혔거나 깨졌으면 빈 상태
+
+// 붓질 마스크: 털 한 올씩 그은 선을 겹쳐 가장자리가 갈라진 획을 만든다
+function brush(seed) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), w = c.width = 640, h = c.height = 400, bands = 5;
+  const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  g.lineCap = 'round';
+  for (let b = 0; b < bands; b++) {
+    const x0 = 6 + r() * 16, x1 = w - 6 - r() * 26, bend = (r() - .5) * 22;
+    for (let k = 0; k < 90; k++) {
+      const y = Math.min(h - 5, Math.max(5, (b + .5 + (k / 90 - .5) * 1.3) * h / bands));
+      g.globalAlpha = .45 + r() * .55;
+      g.lineWidth = 1 + r() * 5;
+      g.beginPath();
+      g.moveTo(x0 + r() * 14, y);
+      g.quadraticCurveTo(w / 2, y + bend, x1 - r() ** 4 * 150, y);
+      g.stroke();
+    }
+  }
+  return `url(${c.toDataURL()})`;
+}
+const masks = [7, 21, 58].map(brush);
+document.head.insertAdjacentHTML('beforeend', `<style>${masks.map((m, i) =>
+  `${'.coat+'.repeat(i)}.coat{-webkit-mask-image:${m};mask-image:${m}}`).join('')}.card img{-webkit-mask:${masks[1]} 0 0/100% 100%;mask:${masks[1]} 0 0/100% 100%}</style>`);
+
+const costs = c => CYOA.points.filter(p => c.cost?.[p.id])
+  .map(p => `${p.name} ${c.cost[p.id] > 0 ? '−' : '+'}${Math.abs(c.cost[p.id])}`);
+
+const card = c => {
+  const many = c.max > 1, tag = many ? 'div' : 'button';
+  return `<${tag} class="card" data-id="${esc(c.id)}">${'<i class="coat"></i>'.repeat(c.max ?? 1)}
+    ${c.img ? `<img src="${esc(c.img)}" alt="">` : ''}<strong>${esc(c.title)}</strong>
+    <span class="tags">${costs(c).map(t => `<span>${esc(t)}</span>`).join('')}${(c.req ?? []).map(q => `<i>${esc(engine.label(q))}</i>`).join('')}</span>
+    <span class="text">${esc(c.text)}</span>
+    ${many ? `<span class="step"><button data-d="-1" aria-label="${esc(c.title)} 빼기">−</button><output></output><button data-d="1" aria-label="${esc(c.title)} 더하기">+</button></span>` : ''}</${tag}>`;
+};
+const limit = r => r.max === 1 ? '하나만 고릅니다.' : r.max ? `${r.max}개까지 고릅니다.` : '원하는 만큼 고릅니다.';
+
+$('#head').innerHTML = `${CYOA.img ? `<img src="${esc(CYOA.img)}" alt="">` : ''}<div><h1>${esc(CYOA.title)}</h1><p class="text">${esc(CYOA.intro)}</p></div>`;
+$('#rows').innerHTML = CYOA.rows.map(r => `<section class="row"><h2><i class="coat on"></i>${esc(r.title)}</h2><p>${esc(r.text)} ${limit(r)}</p><div class="cards">${r.choices.map(card).join('')}</div></section>`).join('');
+$('#points').innerHTML = CYOA.points.map(p => `<span>${esc(p.name)}<b></b></span> `).join('');
+const rowEls = document.querySelectorAll('.row'), cardEls = document.querySelectorAll('.card'), pointEls = document.querySelectorAll('#points b');
+
+function update() {
+  const left = engine.points(picks);
+  CYOA.points.forEach((p, i) => pointEls[i].textContent = left[p.id]);
+  CYOA.rows.forEach((r, i) => rowEls[i].hidden = !engine.met(picks, r.req));
+  for (const el of cardEls) {
+    const id = el.dataset.id, n = picks[id] ?? 0;
+    el.classList.toggle('locked', !n && !!engine.change(picks, id, 1).error);
+    el.querySelectorAll('.coat').forEach((c, i) => c.classList.toggle('on', i < n));
+    if (el.matches('button')) el.setAttribute('aria-pressed', n > 0);
+    else el.querySelector('output').textContent = `${n}겹`;
+  }
+}
+
+$('#rows').onclick = e => {
+  const el = e.target.closest('.card'), btn = e.target.closest('button');
+  if (!el || !btn) return;
+  const id = el.dataset.id;
+  const r = engine.change(picks, id, Number(btn.dataset.d ?? (picks[id] ? -1 : 1)));
+  $('#say').textContent = r.error ?? (r.dropped.length ? `같이 빠짐: ${r.dropped.join(', ')}` : '');
+  if (r.error) return;
+  picks = r.picks;
+  try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch {}
+  update();
+};
+
+const summary = () => {
+  const left = engine.points(picks);
+  return [`[${CYOA.title}]`, CYOA.points.map(p => `${p.name} ${left[p.id]}`).join(' / '),
+    ...CYOA.rows.flatMap(r => {
+      const got = r.choices.filter(c => picks[c.id]);
+      return got.length ? ['', `■ ${r.title}`, ...got.map(c => `- ${c.title}${picks[c.id] > 1 ? ` ×${picks[c.id]}` : ''}`)] : [];
+    })].join('\n');
+};
+$('#open').onclick = () => { $('#build-text').value = summary(); $('#copy').textContent = '복사'; $('#build').showModal(); };
+$('#close').onclick = () => $('#build').close();
+$('#copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('#build-text').value); $('#copy').textContent = '복사됨'; }
+  catch { $('#build-text').select(); $('#copy').textContent = '직접 복사하세요'; }
+};
+$('#reset').onclick = () => {
+  picks = {};
+  try { localStorage.removeItem(KEY); } catch {}
+  $('#say').textContent = '';
+  update();
+  $('#build').close();
+};
+update();
+}
+</script>
+</body>
+</html>
