@@ -6,7 +6,7 @@
 const CYOA = {
   id: 'overpaint-sample',
   title: '덧칠된 세계',
-  img: 'img/hero.svg',
+  img: 'img/hero.webp',
   intro: '그리다 만 그림 속에 떨어졌습니다. 화가는 없고, 붓은 당신 손에 있습니다.\n남은 물감으로 살 자리를 칠하세요. 칠하지 않은 곳은 연필선뿐이라 밟으면 빠집니다.',
   points: [
     { id: 'paint', name: '물감', start: 20 },
@@ -14,9 +14,9 @@ const CYOA = {
   ],
   rows: [
     { title: '떨어진 곳', max: 1, text: '첫 발을 딛는 그림입니다.', choices: [
-      { id: 'harbor', title: '비 오는 항구', img: 'img/harbor.svg', text: '화면의 절반이 회색입니다. 아무도 당신에게 관심이 없고, 그게 이곳의 장점입니다.' },
-      { id: 'attic', title: '화가의 다락방', img: 'img/attic.svg', cost: { paint: 4 }, text: '그리다 만 그림이 수십 점. 주인은 3년째 잠깐 외출 중입니다.' },
-      { id: 'forest', title: '밤만 있는 숲', img: 'img/forest.svg', cost: { paint: -3 }, text: '해는 스케치 단계에서 잘렸습니다. 미안했는지 물감을 조금 더 줍니다.' },
+      { id: 'harbor', title: '비 오는 항구', img: 'img/harbor.webp', text: '화면의 절반이 회색입니다. 아무도 당신에게 관심이 없고, 그게 이곳의 장점입니다.' },
+      { id: 'attic', title: '화가의 다락방', img: 'img/attic.webp', cost: { paint: 4 }, text: '그리다 만 그림이 수십 점. 주인은 3년째 잠깐 외출 중입니다.' },
+      { id: 'forest', title: '밤만 있는 숲', img: 'img/forest.webp', cost: { paint: -3 }, text: '해는 스케치 단계에서 잘렸습니다. 미안했는지 물감을 조금 더 줍니다.' },
     ] },
     { title: '도구', text: '손에 쥐는 만큼 할 수 있는 일이 늘어납니다.', choices: [
       { id: 'coat', title: '덧칠', max: 3, cost: { paint: 3 }, text: '상처든 벽이든 한 겹 덮습니다. 겹칠수록 두꺼워지고, 밑에 뭐가 있었는지는 잊게 됩니다.' },
@@ -30,7 +30,7 @@ const CYOA = {
       { id: 'flat', title: '원근 무시', cost: { paint: 4 }, text: '멀리 있는 것을 그냥 집습니다. 산은 생각보다 무겁습니다.' },
     ] },
     { title: '동행', max: 2, text: '혼자 걷기에는 여백이 넓습니다.', choices: [
-      { id: 'cat', title: '덜 그린 고양이', img: 'img/cat.svg', cost: { paint: 3 }, text: '뒷다리가 아직 연필선입니다. 본인은 모르는 눈치입니다.' },
+      { id: 'cat', title: '덜 그린 고양이', img: 'img/cat.webp', cost: { paint: 3 }, text: '뒷다리가 아직 연필선입니다. 본인은 모르는 눈치입니다.' },
       { id: 'critic', title: '평론가', cost: { paint: -2 }, text: '당신이 뭘 하든 한마디 합니다. 위로금으로 물감이 나옵니다.' },
       { id: 'painter', title: '다락방 주인', cost: { paint: 6 }, req: ['attic'], text: '돌아왔습니다. 이 그림을 왜 그만뒀는지는 말하지 않습니다.' },
     ] },

@@ -4,49 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>덧칠된 세계</title>
-<meta name="claude:search" content="점수를 써서 선택지를 고르는 한국어 인터랙티브 CYOA(쵸아) 엔진 초안과 샘플 시나리오. 카드를 누르면 종이 위에 물감이 덧칠되고, 점수·요구조건·양립 불가·중복 선택이 계산된다. 고른 결과는 텍스트로 복사한다. 종이 질감 바탕에 붓질과 개구체 손글씨.">
+<meta name="claude:search" content="점수를 써서 선택지를 고르는 한국어 인터랙티브 CYOA(쵸아) 엔진 초안과 샘플 시나리오. 카드를 누르면 종이 위에 고흐풍 물감이 덧칠되고, 점수·요구조건·양립 불가·중복 선택이 계산된다. 고른 결과는 텍스트로 복사한다. 군청색 밤하늘 붓질 위에 종이 카드, 개구체 손글씨.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
 <style>
-:root{color-scheme:light;--ink:#24211f;--pencil:#5f5953;--paper:#f1eee8;
+:root{color-scheme:light;--ink:#24211f;--pencil:#5f5953;--paper:#f1eee8;--night:#131d57;--moon:#f8f0d2;
   --tooth:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='t' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.16' numOctaves='4' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1' diffuseConstant='1.1' lighting-color='%23f6f2ea'%3E%3CfeDistantLight azimuth='225' elevation='62'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23t)'/%3E%3C/svg%3E")}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;word-spacing:-.12em;background:var(--paper) var(--tooth);color:var(--ink);font:400 20px/1.4 Gaegu,"Nanum Pen Script",cursive,sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+body{margin:0;word-spacing:-.12em;background:var(--night);color:var(--moon);font:700 20px/1.4 Gaegu,"Nanum Pen Script",cursive,sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(img/ground.webp) center/cover}
 button,textarea{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
-:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+:focus-visible{outline:3px solid #ffd84f;outline-offset:4px}
 h1,h2,p{margin:0}
 .text{white-space:pre-line}
-header img{display:block;width:100%;height:clamp(280px,48vh,520px);object-fit:cover}
+header{text-align:center;text-shadow:0 0 10px var(--night),0 0 4px var(--night)}
+header img{display:block;width:100%;height:clamp(380px,68vh,760px);object-fit:cover;-webkit-mask-image:linear-gradient(#000 68%,#0000 94%);mask-image:linear-gradient(#000 68%,#0000 94%)}
 header div,.row{max-width:1240px;margin:auto;padding-inline:max(5vw,18px)}
-header div{padding-top:14px}
-h1{font-size:clamp(50px,9vw,84px);line-height:1}
-header p{max-width:34em;margin-top:10px;font-size:22px}
+header div{position:relative;margin-top:clamp(-90px,-10vh,-60px)}
+h1{font-size:clamp(60px,11vw,112px);line-height:1}
+header p{max-width:34em;margin:12px auto 0;font-size:22px}
 .row{padding-top:56px}
-.row>p{margin-block:14px 22px;color:var(--pencil)}
-.row:nth-of-type(6n+1){--paint:#7dbbe6}.row:nth-of-type(6n+2){--paint:#f6c244}.row:nth-of-type(6n+3){--paint:#f3906b}
-.row:nth-of-type(6n+4){--paint:#f2a3b8}.row:nth-of-type(6n+5){--paint:#b6b0a6}.row:nth-of-type(6n){--paint:#8cc99b}
-h2{position:relative;isolation:isolate;width:fit-content;padding:8px 40px 8px 0;font-size:40px;line-height:1.05}
-h2 .coat{inset:0 0 0 -12vw}
+.row>p{margin-block:14px 22px;text-shadow:0 0 8px var(--night),0 0 3px var(--night)}
+.row:nth-of-type(6n+1){--coat:url(img/coat-1.webp)}.row:nth-of-type(6n+2){--coat:url(img/coat-2.webp)}.row:nth-of-type(6n+3){--coat:url(img/coat-3.webp)}.row:nth-of-type(6n+4){--coat:url(img/coat-4.webp)}.row:nth-of-type(6n+5){--coat:url(img/coat-5.webp)}.row:nth-of-type(6n+6){--coat:url(img/coat-6.webp)}
+h2{position:relative;isolation:isolate;width:fit-content;padding:8px 40px 8px 0;font-size:40px;line-height:1.05;color:var(--ink)}
+h2 .coat{inset:-4px 0 -4px -12vw}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:26px 24px}
-.card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:16px 18px;background:none;border:0;text-align:left}
-.card::before{content:"";position:absolute;inset:0;z-index:-2;border:2px solid var(--pencil);border-radius:255px 15px 225px 15px/15px 225px 15px 255px}
+.card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:16px 18px;background:none;border:0;color:var(--ink);text-align:left;text-shadow:0 0 5px #fff9}
+.card::before{content:"";position:absolute;inset:0;z-index:-2;background:var(--paper) var(--tooth);border:2px solid var(--pencil);border-radius:255px 15px 225px 15px/15px 225px 15px 255px}
 .card img{width:100%;aspect-ratio:16/9;object-fit:cover}
 .card strong{font-size:27px;line-height:1.1}
-.tags{display:flex;flex-wrap:wrap;gap:2px 14px;font-weight:700}
-.tags i{font-style:normal;font-weight:400}
-.locked{color:var(--pencil);cursor:not-allowed}
-.locked::before{border-style:dashed;opacity:.6}
+.tags{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:22px}
+.tags i{font-style:normal;font-size:19px}
+.locked{color:#403c39;cursor:not-allowed}
+.locked::before{border-style:dashed;background-color:#c9cbd8;background-blend-mode:multiply}
 .locked img{filter:grayscale(1);opacity:.55}
-.coat{position:absolute;inset:-9px -11px;z-index:-1;background:var(--paint);-webkit-mask-size:100% 100%;mask-size:100% 100%;clip-path:inset(0 100% 0 0);transition:clip-path .45s cubic-bezier(.3,.1,.2,1)}
+.coat{position:absolute;inset:-13px -15px;z-index:-1;background:var(--coat) center/100% 100%;clip-path:inset(0 100% 0 0);transition:clip-path .45s cubic-bezier(.3,.1,.2,1)}
 .coat.on{clip-path:inset(0)}
-.coat+.coat{background-color:color-mix(in srgb,var(--paint),#fff 38%);inset:4px -14px -12px 2px}
-.coat+.coat+.coat{background-color:color-mix(in srgb,var(--paint),#f3906b 60%);inset:-12px 6px 2px -14px}
+.coat+.coat{background-image:url(img/coat-4.webp);inset:2px -19px -17px -4px}
+.coat+.coat+.coat{background-image:url(img/coat-3.webp);inset:-17px 0 0 -19px}
 .step{display:flex;align-items:center;gap:14px;margin-top:auto;font-weight:700}
 .step button,.bar button,dialog button{min-width:48px;min-height:48px;padding:4px 18px;background:var(--paper);border:2px solid var(--ink);border-radius:20px 8px 22px 9px/9px 22px 8px 20px;font-weight:700;font-size:22px;line-height:1}
-footer{padding:56px max(5vw,18px) 40px;text-align:center;color:var(--pencil)}
-.bar{position:sticky;bottom:0;z-index:5;background:#fbfaf7;border-top:2px solid var(--ink)}
+footer{padding:56px max(5vw,18px) 40px;text-align:center;text-shadow:0 0 6px var(--night)}
+.bar{position:sticky;bottom:0;z-index:5;background:#fbfaf7;color:var(--ink);border-top:2px solid var(--ink)}
 .bar>div{display:flex;align-items:center;gap:6px 22px;max-width:1240px;margin:auto;padding:8px max(5vw,18px)}
 .bar b{font-size:32px;line-height:1;margin-left:4px}
 .bar button{margin-left:auto;background:var(--ink);color:#fbfaf7}
@@ -82,29 +83,6 @@ const KEY = 'cyoa:' + CYOA.id;
 
 let picks = {};
 try { picks = engine.restore(JSON.parse(localStorage.getItem(KEY))); } catch {} // 저장소가 막혔거나 깨졌으면 빈 상태
-
-// 붓질 마스크: 털 한 올씩 그은 선을 겹쳐 가장자리가 갈라진 획을 만든다
-function brush(seed) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), w = c.width = 640, h = c.height = 400, bands = 5;
-  const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  g.lineCap = 'round';
-  for (let b = 0; b < bands; b++) {
-    const x0 = 6 + r() * 16, x1 = w - 6 - r() * 26, bend = (r() - .5) * 22;
-    for (let k = 0; k < 90; k++) {
-      const y = Math.min(h - 5, Math.max(5, (b + .5 + (k / 90 - .5) * 1.3) * h / bands));
-      g.globalAlpha = .45 + r() * .55;
-      g.lineWidth = 1 + r() * 5;
-      g.beginPath();
-      g.moveTo(x0 + r() * 14, y);
-      g.quadraticCurveTo(w / 2, y + bend, x1 - r() ** 4 * 150, y);
-      g.stroke();
-    }
-  }
-  return `url(${c.toDataURL()})`;
-}
-const masks = [7, 21, 58].map(brush);
-document.head.insertAdjacentHTML('beforeend', `<style>${masks.map((m, i) =>
-  `${'.coat+'.repeat(i)}.coat{-webkit-mask-image:${m};mask-image:${m}}`).join('')}.card img{-webkit-mask:${masks[1]} 0 0/100% 100%;mask:${masks[1]} 0 0/100% 100%}</style>`);
 
 const costs = c => CYOA.points.filter(p => c.cost?.[p.id])
   .map(p => `${p.name} ${c.cost[p.id] > 0 ? '−' : '+'}${Math.abs(c.cost[p.id])}`);

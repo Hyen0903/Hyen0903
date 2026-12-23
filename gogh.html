@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고흐 붓질기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap">
+<style>
+body{margin:0;padding:24px max(5vw,18px);background:#131d57;color:#f6efd9;font:700 20px/1.4 Gaegu,sans-serif}
+img{display:block;max-width:100%;margin-top:18px}
+input{font:inherit;max-width:100%;min-height:48px}
+</style>
+</head>
+<body>
+<label for="file">그림을 고르면 붓질로 다시 그립니다. 결과는 길게 눌러(우클릭) 저장하세요.</label><br>
+<input id="file" type="file" accept="image/*">
+<p id="say" role="status"></p>
+<img id="result" alt="" hidden>
+<script src="gogh.js"></script>
+<script>
+document.querySelector('#file').onchange = async e => {
+  const say = document.querySelector('#say'), result = document.querySelector('#result'), src = new Image();
+  if (!e.target.files[0]) return;
+  result.hidden = true; say.textContent = '칠하는 중';
+  src.src = URL.createObjectURL(e.target.files[0]);
+  try { await src.decode(); } catch { say.textContent = '열 수 없는 그림입니다'; return; }
+  await new Promise(r => setTimeout(r, 50)); // 문구가 먼저 보이게
+  const k = Math.min(1, 1400 / Math.max(src.naturalWidth, src.naturalHeight));
+  result.src = gogh(src, Math.round(src.naturalWidth * k), Math.round(src.naturalHeight * k)).toDataURL('image/webp', .82);
+  URL.revokeObjectURL(src.src);
+  result.hidden = false; say.textContent = '다 칠했습니다';
+};
+</script>
+</body>
+</html>
