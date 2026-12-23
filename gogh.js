@@ -1,4 +1,4 @@
-// 그림을 고흐풍 붓질로 다시 그린다 (외부 라이브러리 없음).
+// 그림을 가는 붓질로 다시 그린다 (외부 라이브러리 없음).
 // 굵은 붓 → 가는 붓 순으로 어긋난 곳만 덧칠: Hertzmann, SIGGRAPH 1998.
 // 획 방향은 윤곽(구조 텐서)을 따르고, 밋밋한 곳은 소용돌이를 따른다.
 // 원화에서 불투명도 98%로 둔 부분은 칠하지 않고 그대로 남긴다(= 미완성 스케치).
@@ -16,7 +16,7 @@ function gogh(src, w, h, seed = 7) {
   const at = (x, y) => (clamp(y, h) * w + clamp(x, w)) * 4;
   const paintable = (x, y) => px[at(x, y) + 3] > 252;
   const far = (d, i, c) => Math.abs(d[i] - c[0]) + Math.abs(d[i + 1] - c[1]) + Math.abs(d[i + 2] - c[2]);
-  const size = Math.max(w, h) / 80;
+  const size = Math.max(w, h) / 170;
 
   // 윤곽 방향: 줄인 그림에서 구조 텐서를 구해 넓게 번지게 한다. 각도는 2배각 벡터로 다뤄야 ±가 상쇄되지 않는다
   const G = 8, gw = Math.ceil(w / G), gh = Math.ceil(h / G), s = sheet(gw, gh, ref.canvas).getImageData(0, 0, gw, gh).data;

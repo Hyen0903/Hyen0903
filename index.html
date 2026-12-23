@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>덧칠된 세계</title>
-<meta name="claude:search" content="점수를 써서 선택지를 고르는 한국어 인터랙티브 CYOA(쵸아) 엔진 초안과 샘플 시나리오. 카드를 누르면 종이 위에 고흐풍 물감이 덧칠되고, 점수·요구조건·양립 불가·중복 선택이 계산된다. 고른 결과는 텍스트로 복사한다. 군청색 밤하늘 붓질 위에 종이 카드, 개구체 손글씨.">
+<meta name="claude:search" content="점수를 써서 선택지를 고르는 한국어 인터랙티브 CYOA(쵸아) 엔진 초안과 샘플 시나리오. 카드를 누르면 종이 위에 물감이 덧칠되고, 점수·요구조건·양립 불가·중복 선택이 계산된다. 고른 결과는 텍스트로 복사한다. 군청색 바탕에 나선과 네모, 빗금 리본, 종이 카드, 개구체 손글씨.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
 <style>
@@ -20,7 +20,7 @@ button{cursor:pointer;touch-action:manipulation}
 h1,h2,p{margin:0}
 .text{white-space:pre-line}
 header{text-align:center;text-shadow:0 0 10px var(--night),0 0 4px var(--night)}
-header img{display:block;width:100%;height:clamp(380px,68vh,760px);object-fit:cover;-webkit-mask-image:linear-gradient(#000 68%,#0000 94%);mask-image:linear-gradient(#000 68%,#0000 94%)}
+header img{display:block;width:100%;height:clamp(380px,68vh,760px);object-fit:cover;object-position:50% 35%;-webkit-mask-image:linear-gradient(#000 68%,#0000 94%);mask-image:linear-gradient(#000 68%,#0000 94%)}
 header div,.row{max-width:1240px;margin:auto;padding-inline:max(5vw,18px)}
 header div{position:relative;margin-top:clamp(-90px,-10vh,-60px)}
 h1{font-size:clamp(60px,11vw,112px);line-height:1}
@@ -33,7 +33,7 @@ h2 .coat{inset:-4px 0 -4px -12vw}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:26px 24px}
 .card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:16px 18px;background:none;border:0;color:var(--ink);text-align:left;text-shadow:0 0 5px #fff9}
 .card::before{content:"";position:absolute;inset:0;z-index:-2;background:var(--paper) var(--tooth);border:2px solid var(--pencil);border-radius:255px 15px 225px 15px/15px 225px 15px 255px}
-.card img{width:100%;aspect-ratio:16/9;object-fit:cover}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:7px 16px 6px 14px/14px 6px 16px 7px}
 .card strong{font-size:27px;line-height:1.1}
 .tags{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:22px}
 .tags i{font-style:normal;font-size:19px}
