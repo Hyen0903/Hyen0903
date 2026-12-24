@@ -1,0 +1,35 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://main.tscn" id="1"]
+[ext_resource type="Texture2D" path="res://fog/ui/ground.webp" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="end"]
+content_margin_left = 36.0
+content_margin_top = 36.0
+content_margin_right = 36.0
+content_margin_bottom = 36.0
+bg_color = Color(0.886, 0.89, 0.918, 1)
+
+[node name="Main" instance=ExtResource("1")]
+dir = "fog/"
+
+[node name="Ground" parent="." index="0"]
+texture = ExtResource("2")
+
+[node name="Title" parent="Page/Margin/Split/Side" index="0"]
+theme_override_colors/font_color = Color(0.17, 0.2, 0.33, 1)
+
+[node name="Look" parent="Page/Margin/Split/Side/Picture" index="0"]
+visible = false
+
+[node name="RowTitle" parent="Page/Margin/Split/Body" index="0"]
+theme_override_colors/font_color = Color(0.44, 0.24, 0.42, 1)
+
+[node name="RowText" parent="Page/Margin/Split/Body" index="1"]
+theme_override_colors/font_color = Color(0.17, 0.2, 0.33, 1)
+
+[node name="End" parent="." index="2"]
+theme_override_styles/panel = SubResource("end")
+
+[node name="EndText" parent="End/EndSplit/Box/Scroll" index="0"]
+theme_override_colors/font_color = Color(0.17, 0.2, 0.33, 1)

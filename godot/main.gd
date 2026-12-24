@@ -1,10 +1,12 @@
 extends Control
 ## 카드 고르기 화면. 왼쪽에서 줄을 고르고 오른쪽에서 카드를 고른다.
 
-const SAVE := "user://picks.json"
 const LOOK := "user://look.txt"
 
-var rules := Rules.new()
+@export var dir := ""  ## 게임 폴더. 비우면 덧칠된 세계, "fog/"는 안개 탓
+
+var rules: Rules
+var save: String  # 게임마다 따로 저장
 var picks := {}
 var current := 0
 var cards: Array[Card] = []
@@ -13,13 +15,15 @@ var yes: Callable  # 확인 창에서 누르면 할 일
 
 
 func _ready() -> void:
+	rules = Rules.new("res://%sscenario" % dir)
+	save = "user://%spicks.json" % dir.replace("/", "_")
 	if rules.errors:
 		%RowTitle.text = "시나리오에 고칠 곳이 있습니다"
 		%RowText.text = "\n".join(rules.errors)
 		%Bar.hide()
 		return
-	if FileAccess.file_exists(SAVE):
-		picks = rules.restore(JSON.parse_string(FileAccess.get_file_as_string(SAVE)))
+	if FileAccess.file_exists(save):
+		picks = rules.restore(JSON.parse_string(FileAccess.get_file_as_string(save)))
 	%Title.text = rules.game.get("title", "")
 	%Say.text = ""
 	for i in rules.rows.size():
@@ -50,11 +54,14 @@ func _ready() -> void:
 	%Next.pressed.connect(func():
 		close_ending()
 		open_row(current + 1))
-	%Look.pressed.connect(func(): change_look("" if Card.look else "monet/"))
+	%Look.pressed.connect(func(): change_look("" if Card.sets[0] else "monet/"))
 	get_window().size_changed.connect(arrange)
 	arrange()
 	current = maxi(0, rules.rows.rfind_custom(func(r): return r.choices.any(func(c): return picks.has(c.id))))  # 하던 데서 이어서
-	change_look("monet/" if FileAccess.file_exists(LOOK) and FileAccess.get_file_as_string(LOOK) == "monet/" else "")
+	if dir:
+		show_set([dir])
+	else:
+		change_look("monet/" if FileAccess.file_exists(LOOK) and FileAccess.get_file_as_string(LOOK) == "monet/" else "")
 
 
 ## 창이 세로로 길면(폰) 그림판을 위로 올리고 글씨를 키운다
@@ -75,12 +82,15 @@ func arrange() -> void:
 
 ## 고흐와 모네를 바꾼다. 고른 것은 그대로고 그림만 갈아 끼운다
 func change_look(look: String) -> void:
-	if look != Card.look:
-		Card.look = look
-		var file := FileAccess.open(LOOK, FileAccess.WRITE)
-		if file:
-			file.store_string(look)
+	var file := FileAccess.open(LOOK, FileAccess.WRITE)
+	if file:
+		file.store_string(look)
 	%Look.text = "고흐로 보기" if look else "모네로 보기"
+	show_set([look, ""])
+
+
+func show_set(sets: Array) -> void:
+	Card.sets = sets
 	%Ground.texture = Card.picture("ui", "ground")
 	for id in layers:
 		layers[id].texture = null
@@ -153,7 +163,7 @@ func _on_changed(id: String, delta: int) -> void:
 func apply(next: Dictionary, message: String) -> void:
 	picks = next
 	%Say.text = message
-	var file := FileAccess.open(SAVE, FileAccess.WRITE)
+	var file := FileAccess.open(save, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(picks))
 	else:

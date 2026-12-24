@@ -21,6 +21,43 @@ func broken(text: String) -> Array:
 		file.store_string(text if f == "01.cfg" else "[game]\npoints={\"물감\": 1}\n")
 	return R.new("user://bad").errors
 
+## 게임 폴더 하나를 통째로 검사한다
+func playable(game: String) -> void:
+	var r := R.new("res://%sscenario" % game)
+	check(r.errors.is_empty(), "%s시나리오에 오타 없음 %s" % [game, r.errors])
+	# 아무렇게나 골라도 막다른 길 없이 끝까지 가고, 못 고르는 카드가 없다
+	var seen := {}
+	var stuck := {}
+	seed(1)
+	for n in 400:
+		var p := {}
+		for row in r.rows:
+			if not r.met(p, row):
+				continue
+			var ways: Array = row.choices.duplicate()
+			ways.shuffle()
+			ways.sort_custom(func(a, b): return not seen.has(a.id) and seen.has(b.id))
+			for c in ways:
+				var got: Dictionary = r.change(p, c.id, 1)
+				if got.has("picks") and not got.dropped and not (row.get("max", 0) == 1 and row.choices.any(func(o): return p.has(o.id))):
+					p = got.picks
+					seen[c.id] = true
+		if not r.rows[-1].choices.any(func(c): return p.has(c.id)):
+			stuck[p.keys()[-1]] = true
+	check(stuck.is_empty(), "%s막다른 길 없음 %s" % [game, stuck.keys()])
+	check(seen.size() == r.at.size(), "%s못 고르는 카드 없음 %s" % [game, r.at.keys().filter(func(k): return not seen.has(k))])
+	var font: Font = load("res://ui/theme.tres").default_font
+	var missing := {}
+	for file in DirAccess.get_files_at("res://%sscenario" % game):
+		for ch in FileAccess.get_file_as_string("res://%sscenario/%s" % [game, file]):
+			if ch.unicode_at(0) > 32 and not font.has_char(ch.unicode_at(0)):
+				missing[ch] = file
+	check(missing.is_empty(), "%s글꼴에 없는 글자 없음 %s" % [game, missing])
+	for dir in ["art", "layers"]:
+		for file in DirAccess.get_files_at("res://" + game + dir):
+			if not file.ends_with(".import"):
+				check(r.at.has(file.get_basename()), "그림 이름이 id와 같음: %s%s/%s" % [game, dir, file])
+
 func _init() -> void:
 	var r := R.new("res://test_scenario")
 	check(r.errors.is_empty(), "테스트 시나리오에 오타 없음 %s" % [r.errors])
@@ -40,7 +77,6 @@ func _init() -> void:
 	check(broken("[row]\ntitle=\"줄\"\n[a]\ntext=\"1\"\n[a]\ntext=\"2\"\n").size() == 1, "겹친 id를 알려줌")
 	check(broken("[row]\ntitle=\"줄\n").size() == 1, "문법 오류를 알려줌")
 	r = R.new()
-	check(r.errors.is_empty(), "게임 시나리오에 오타 없음 %s" % [r.errors])
 	for path in [  # 결말마다 한 가지 길
 		["forest", "count", "run", "keep", "still"],
 		["harbor", "boat", "wet", "run", "keep", "seep"],
@@ -76,40 +112,10 @@ func _init() -> void:
 		for id in full:
 			p = r.change(p, id, 1).get("picks", {})
 		check(p.size() == full.size(), "결말에 닿음: " + path[-1])
-	# 아무렇게나 골라도 막다른 길 없이 끝까지 가고, 못 고르는 카드가 없다
-	var seen := {}
-	var stuck := {}
-	seed(1)
-	for n in 400:
-		var p := {}
-		for row in r.rows:
-			if not r.met(p, row):
-				continue
-			var ways: Array = row.choices.duplicate()
-			ways.shuffle()
-			ways.sort_custom(func(a, b): return not seen.has(a.id) and seen.has(b.id))
-			for c in ways:
-				var got: Dictionary = r.change(p, c.id, 1)
-				if got.has("picks") and not got.dropped and not (row.get("max", 0) == 1 and row.choices.any(func(o): return p.has(o.id))):
-					p = got.picks
-					seen[c.id] = true
-		if not r.rows[-1].choices.any(func(c): return p.has(c.id)):
-			stuck[p.keys()[-1]] = true
-	check(stuck.is_empty(), "막다른 길 없음 %s" % [stuck.keys()])
-	check(seen.size() == r.at.size(), "못 고르는 카드 없음 %s" % [r.at.keys().filter(func(k): return not seen.has(k))])
-	var font: Font = load("res://ui/theme.tres").default_font
-	var missing := {}
-	for file in DirAccess.get_files_at("res://scenario"):
-		for ch in FileAccess.get_file_as_string("res://scenario/" + file):
-			if ch.unicode_at(0) > 32 and not font.has_char(ch.unicode_at(0)):
-				missing[ch] = file
-	check(missing.is_empty(), "글꼴에 없는 글자 없음 %s" % [missing])
-	for dir in ["art", "layers"]:
-		for file in DirAccess.get_files_at("res://" + dir):
-			if not file.ends_with(".import"):
-				check(r.at.has(file.get_basename()), "그림 이름이 id와 같음: %s/%s" % [dir, file])
-	Card.look = "monet/"
+	playable("")
+	playable("fog/")
+	Card.sets = ["monet/", ""]
 	check(Card.picture("layers", "keep").resource_path.begins_with("res://monet/"), "모네 세트를 씀")
-	Card.look = "없는 세트/"
+	Card.sets = ["없는 세트/", ""]
 	check(Card.picture("layers", "keep").resource_path.begins_with("res://layers/"), "세트에 없는 그림은 고흐 것을 씀")
 	quit(1 if failed else 0)

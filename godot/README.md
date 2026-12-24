@@ -1,6 +1,11 @@
-# 덧칠된 세계 (고도 4)
+# 덧칠된 세계, 안개 탓 (고도 4)
 
-고도 4.4 이상에서 이 폴더의 `project.godot`을 열고 F5.
+고도 4.4 이상에서 이 폴더의 `project.godot`을 엽니다. 같은 엔진에 게임이 둘 들어 있습니다.
+
+- 덧칠된 세계: F5. 시나리오와 그림은 `scenario/`, `art/`, `layers/`
+- 안개 탓: `fog/main.tscn`을 열고 F6. 시나리오와 그림은 `fog/scenario/`, `fog/art/`, `fog/layers/`
+
+아래 설명은 덧칠된 세계 기준입니다. 안개 탓은 경로 앞에 `fog/`만 붙이면 똑같습니다. 게임을 하나 더 만들려면 `fog/`를 통째로 복사하고, 복사한 `main.tscn`에서 `dir`을 새 폴더 이름(`"새폴더/"`)으로 바꿉니다.
 
 ## 선택지 하나 추가하기
 
@@ -57,5 +62,5 @@ max=1
 
 - 제목, 시작 점수: `scenario/game.cfg`
 - 규칙 테스트(`test_scenario/`는 테스트용이라 게임에 안 나옵니다): `godot --headless --path . -s test.gd`
-- 실행 파일 만들기: 프로젝트 > 내보내기 > Windows. 설정(`export_presets.cfg`)은 들어 있고, 내보내기 템플릿만 처음 한 번 받으면 됩니다.
+- 실행 파일 만들기: 프로젝트 > 내보내기 > Windows (안개 탓은 "Windows 안개 탓"). 설정(`export_presets.cfg`)은 들어 있고, 내보내기 템플릿만 처음 한 번 받으면 됩니다.
 - 그림은 미술관 공개 원화를 오려 만들었습니다. 다시 만드는 법: `../art/collage/README.md`

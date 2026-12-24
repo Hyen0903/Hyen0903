@@ -7,12 +7,12 @@ var choice: Dictionary
 var coats: Array[TextureProgressBar] = []
 
 
-static var look := ""  # 그림 세트의 폴더. ""는 고흐, "monet/"는 모네
+static var sets := [""]  # 그림을 찾을 폴더들. 앞에서부터 찾는다
 
 
-## dir 폴더에서 id와 이름이 같은 그림. 지금 세트에 없으면 고흐 것, 그것도 없으면 null
+## dir 폴더에서 id와 이름이 같은 그림. 없으면 null
 static func picture(dir: String, id: String) -> Texture2D:
-	for base in [look, ""]:
+	for base in sets:
 		for ext in ["webp", "png", "jpg"]:
 			var path := "res://%s%s/%s.%s" % [base, dir, id, ext]
 			if ResourceLoader.exists(path):

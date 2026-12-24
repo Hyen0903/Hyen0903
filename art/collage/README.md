@@ -4,7 +4,7 @@
 
 ```sh
 mkdir -p src && cd src
-for i in 45434 333818 336318 336327 337497 435809 435868 435904 436524 436528 436529 436530 436532 436533 436535 436536 436545 437098 437109 437112 437122 437124 437125 437129 437130 437133 437137 437138 437654 437984 437998 438008 438144 441933 459123; do
+for i in 45434 333818 336318 336327 337497 435809 435868 435904 436524 436528 436529 436530 436532 436533 436535 436536 436545 437098 437104 437106 437107 437108 437109 437110 437111 437112 437113 437115 437121 437122 437123 437124 437125 437126 437127 437128 437129 437130 437131 437133 437135 437136 437137 437138 437654 437984 437998 438008 438144 441933 459123; do
   curl -sfo $i.jpg https://storage.googleapis.com/gcs-public-data--met/$i/0.jpg
 done
 cd .. && pip install numpy pillow opencv-python-headless
@@ -23,6 +23,11 @@ python layers.py ../../godot cat     # 하나만
 
     mkdir -p ../../godot/monet/art ../../godot/monet/layers
     STYLE=monet python layers.py ../../godot/monet
+
+"안개 탓"의 그림은 `fog.py`가 따로 만듭니다. 모네 원화를 색 그대로 쓰고, 인물과 사물만 오려 옮깁니다. 배경은 `PLACE`, 오릴 것은 `CUT`에 있습니다.
+
+    mkdir -p ../../godot/fog/art ../../godot/fog/layers ../../godot/fog/ui
+    python fog.py ../../godot/fog
 
 다락방 배경의 빈 방(`room.webp`)은 `bg.py`의 `room()`을 `../strokes.py`로 다시 그린 것입니다.
 
