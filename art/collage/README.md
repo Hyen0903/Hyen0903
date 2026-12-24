@@ -1,0 +1,18 @@
+# 1장 그림 만들기
+
+메트로폴리탄 미술관이 공개한 옛 그림을 밤 색으로 바꾸고 오려 붙여 `godot/art/`와 `godot/layers/`를 만듭니다.
+
+```sh
+mkdir -p src && cd src
+for i in 333818 336318 336327 337497 436524 436528 436529 436530 436532 436533 436535 436536 436545 437098 437130 437984 437998 438008 438144 441933 459123; do
+  curl -sfo $i.jpg https://storage.googleapis.com/gcs-public-data--met/$i/0.jpg
+done
+cd .. && pip install numpy pillow opencv-python-headless
+python cuts.py                       # 인물과 사물 오리기 → cutout/
+python layers.py ../../godot         # 전부 다시 만들기
+python layers.py ../../godot cat     # 하나만
+```
+
+그림 하나를 더하려면 `layers.py`에 선택지 id와 같은 이름의 함수를 만들고 `@layer`를 붙입니다. (이미 있는 함수와 겹치면 `ink_`처럼 밑줄을 붙임)
+
+작품 제목과 작가: `https://www.metmuseum.org/art/collection/search/<번호>`
