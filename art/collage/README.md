@@ -24,9 +24,9 @@ python layers.py ../../godot cat     # 하나만
     mkdir -p ../../godot/monet/art ../../godot/monet/layers
     STYLE=monet python layers.py ../../godot/monet
 
-"안개 탓"의 그림은 `fog.py`가 따로 만듭니다. 모네 원화를 색 그대로 쓰고, 인물과 사물만 오려 옮깁니다. 배경은 `PLACE`, 오릴 것은 `CUT`에 있습니다.
+"안개 탓"의 그림은 `fog.py`가 따로 만듭니다. 모네 원화를 색 그대로 쓰고, 인물과 사물만 오려 옮깁니다. 배경은 `PLACE`, 오릴 것은 `CUT`, 배경마다 물건 놓는 자리와 그림자 방향은 `STAGE`에 있습니다. 오린 것은 `set_down`이 배경마다 다시 그립니다. 원근에 맞춰 키를 정하고, 밝기와 색을 그 그림에 맞추고, 그림자를 바닥에 눕히고, 같은 붓질로 덧칠합니다. 배경과 상관없는 그림은 `@layer`, 배경마다 다른 그림은 `@shared(*배경들)`을 붙입니다.
 
-    mkdir -p ../../godot/fog/art ../../godot/fog/layers ../../godot/fog/ui
+    mkdir -p ../../godot/fog/art ../../godot/fog/ui
     python fog.py ../../godot/fog
 
 다락방 배경의 빈 방(`room.webp`)은 `bg.py`의 `room()`을 `../strokes.py`로 다시 그린 것입니다.

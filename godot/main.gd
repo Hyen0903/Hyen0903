@@ -92,8 +92,6 @@ func change_look(look: String) -> void:
 func show_set(sets: Array) -> void:
 	Card.sets = sets
 	%Ground.texture = Card.picture("ui", "ground")
-	for id in layers:
-		layers[id].texture = null
 	open_row(current)
 
 
@@ -188,12 +186,18 @@ func refresh(animate: bool) -> void:
 		var n: int = picks.get(card.choice.id, 0)
 		card.show_state(n, n == 0 and rules.change(picks, card.choice.id, 1).has("error"), animate)
 		card.visible = n > 0 or not card.choice.has("secret") or rules.met(picks, card.choice)
+	var place := ""  # 이 장에서 고른 배경
+	for id in picks:
+		if rules.at[id].row.chapter == chapter and rules.at[id].row.get("background", false):
+			place = "/" + id
 	for id in layers:
 		var layer: TextureRect = layers[id]
 		var c: Dictionary = rules.at[id]
 		var to := 1.0 if picks.has(id) and (c.row.chapter == chapter or c.stay and c.row.chapter < chapter) else 0.0
-		if to and not layer.texture:  # 수백 장을 한꺼번에 올리지 않게, 처음 고를 때 읽는다
-			layer.texture = Card.picture("layers", id)
+		if to:  # 수백 장을 한꺼번에 올리지 않게, 고를 때 읽는다. 배경마다 따로 그린 그림이 먼저
+			layer.texture = Card.picture("layers" + place, id)
+			if not layer.texture:
+				layer.texture = Card.picture("layers", id)
 			if not layer.texture and c.row.get("background", false):
 				layer.texture = Card.picture("art", id)
 		if not animate:

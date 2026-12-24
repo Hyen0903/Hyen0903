@@ -57,6 +57,18 @@ func playable(game: String) -> void:
 		for file in DirAccess.get_files_at("res://" + game + dir):
 			if not file.ends_with(".import"):
 				check(r.at.has(file.get_basename()), "그림 이름이 id와 같음: %s%s/%s" % [game, dir, file])
+	# 배경마다 따로 그린 그림은 그 카드가 나올 수 있는 배경 전부에 있어야 한다
+	var root := "res://%slayers" % game
+	for place in DirAccess.get_directories_at(root):
+		check(r.at.has(place) and r.at[place].row.get("background", false), "그림 폴더 이름이 배경 id와 같음: " + place)
+		for file in DirAccess.get_files_at(root + "/" + place):
+			var id := file.trim_suffix(".import").get_basename()
+			check(r.at.has(id), "그림 이름이 id와 같음: %s/%s" % [place, file])
+			if file.ends_with(".import") or not r.at.has(id):
+				continue
+			for b in r.at.values():
+				if b.row.get("background", false) and (b.row.chapter == r.at[id].row.chapter or r.at[id].stay and b.row.chapter > r.at[id].row.chapter):
+					check(FileAccess.file_exists("%s/%s/%s" % [root, b.id, file]), "배경마다 그림이 있음: %s/%s" % [b.id, file])
 
 func _init() -> void:
 	var r := R.new("res://test_scenario")
