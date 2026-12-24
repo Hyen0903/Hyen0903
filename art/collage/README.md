@@ -32,3 +32,7 @@ python layers.py ../../godot cat     # 하나만
 다락방 배경의 빈 방(`room.webp`)은 `bg.py`의 `room()`을 `../strokes.py`로 다시 그린 것입니다.
 
 작품 제목과 작가: `https://www.metmuseum.org/art/collection/search/<번호>`
+
+세 번째 게임(스노볼)은 아직 재료와 조합만 있습니다. `snow/materials.txt`는 `장|이름|화가|그림 번호|자를 자리|표시`(`M`은 메트로폴리탄, `SAAM`과 `C:`는 스미스소니언), `snow/combos.txt`는 조합표입니다. 고친 뒤에는 `python snow/sheet.py`로 검사합니다. 조합이 하나도 없는 재료, 없는 재료 이름, 겹친 조합을 잡아냅니다.
+
+    python snow/sheet.py src 글꼴.ttf out    # 그림표 만들기 (없는 원화는 받아 옴)
