@@ -11,6 +11,7 @@ var found := {}  # 한 번이라도 본 조합. 처음부터 다시 해도 남�
 var read := []  # 편지를 읽은 장
 var row := 0
 var yes: Callable
+var seam := RegEx.create_from_string("(?<=[\\x{AC00}-\\x{D7A3}])(?=[\\x{AC00}-\\x{D7A3}.,!?])")
 
 
 func _ready() -> void:
@@ -20,7 +21,10 @@ func _ready() -> void:
 		%Tray.hide()
 		return
 	rules.luck = randi() % 1000
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) else null
+	var saved: Variant = JavaScriptBridge.eval("try{localStorage.getItem('snow_picks')}catch(e){null}") if OS.has_feature("web") else null
+	if not saved is String and FileAccess.file_exists(SAVE):
+		saved = FileAccess.get_file_as_string(SAVE)
+	var data: Variant = JSON.parse_string(saved) if saved is String else null
 	if data is Dictionary:
 		restore(data)
 	fired = rules.play(picks).fired
@@ -55,11 +59,13 @@ func _ready() -> void:
 	%Confirm.confirmed.connect(func(): yes.call())
 	%Close.pressed.connect(func():
 		%Sheet.hide()
+		%Globe.fade(1.0)
 		save())
 	%Erase.pressed.connect(%Draw.clear)
 	%Draw.changed.connect(save)
 	%Again.pressed.connect(func():
 		%Sheet.hide()
+		%Globe.fade(1.0)
 		open_row(rules.rows.size() - 1))
 	for ch in rules.rows.filter(func(r): return r.has("intro")):
 		var b := Button.new()
@@ -100,13 +106,16 @@ func restore(data: Dictionary) -> void:
 
 
 func save() -> void:
+	# 고른 순서가 곧 규칙이라 열쇠를 정렬하면 안 된다
+	var text := JSON.stringify({"picks": picks, "places": %Globe.places, "found": found.keys(), "read": read, "luck": rules.luck,
+		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "mute": %Mute.button_pressed}, "", false)
+	if OS.has_feature("web"):  # 웹에서는 파일이 1~2초 뒤에야 적힌다. 그 전에 창을 닫아도 남게 바로 적어 둔다
+		JavaScriptBridge.eval("try{localStorage.setItem('snow_picks',%s)}catch(e){}" % JSON.stringify(text))
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)
 	if not file:
 		say("저장하지 못했습니다.")
 		return
-	# 고른 순서가 곧 규칙이라 열쇠를 정렬하면 안 된다
-	file.store_string(JSON.stringify({"picks": picks, "places": %Globe.places, "found": found.keys(), "read": read, "luck": rules.luck,
-		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "mute": %Mute.button_pressed}, "", false))
+	file.store_string(text)
 
 
 ## 창이 세로로 길면(폰) 유리를 위로 올린다
@@ -117,10 +126,17 @@ func arrange() -> void:
 	%Split.vertical = tall
 	%Left.size_flags_stretch_ratio = 1.25 if tall else 0.92
 	%Paper.custom_minimum_size.x = 520 if tall else 620
+	%Paper.size_flags_horizontal = SIZE_SHRINK_CENTER if tall else SIZE_SHRINK_END  # 종이가 유리를 덜 가리는 쪽
+	%Paper.size_flags_vertical = SIZE_SHRINK_END if tall else SIZE_SHRINK_CENTER
+
+
+## 낱말 중간에서 줄이 끊기지 않게 글자 사이에 붙임표(보이지 않는 글자)를 넣는다
+func whole(text: String) -> String:
+	return seam.sub(text, "\u2060", true)
 
 
 func say(text: String) -> void:
-	%Say.text = text
+	%Say.text = whole(text)
 
 
 func use(tool: String, hint: String) -> void:
@@ -146,7 +162,7 @@ func open_row(i: int) -> void:
 		refresh()
 		return
 	row = i
-	%RowText.text = r.get("text", "") + (" 하나만 고릅니다." if r.get("max", 0) == 1 else "")
+	%RowText.text = whole(r.get("text", "") + (" 하나만 고릅니다." if r.get("max", 0) == 1 else ""))
 	for c in %Rows.get_children():
 		c.queue_free()
 	for j in rules.rows.size():
@@ -177,16 +193,17 @@ func _tile(c: Dictionary) -> Button:
 	b.set_meta("c", c)
 	b.tooltip_text = c.text
 	b.get_node("%Name").text = c.title
-	if c.title.length() > 7:  # 긴 이름도 한 줄에
-		b.get_node("%Name").add_theme_font_size_override("font_size", 17)
 	var thumb := "res://snow/thumbs/%s.webp" % c.id
 	if ResourceLoader.exists(thumb):
 		b.get_node("%Thumb").texture = load(thumb)
+		if c.title.length() > 7:  # 긴 이름도 한 줄에
+			b.get_node("%Name").add_theme_font_size_override("font_size", 17)
 	else:  # 그림 없는 선택지는 글로 보여준다
 		b.get_node("%Thumb").hide()
-		b.get_node("%Text").text = c.text
+		b.get_node("%Name").add_theme_font_size_override("font_size", 26)
+		b.get_node("%Text").text = whole(c.text)
 		b.get_node("%Text").show()
-		b.custom_minimum_size.x = 250
+		b.custom_minimum_size = Vector2(250, 126)
 	b.pressed.connect(toggle.bind(c.id))
 	return b
 
@@ -265,7 +282,7 @@ func toast(c: Dictionary, gifts: Array) -> void:
 	for id in gifts:
 		gain.append("공짜: " + rules.at[id].title)
 	t.get_node("%Gain").text = "  ".join(gain)
-	t.get_node("%Text").text = c.say
+	t.get_node("%Text").text = whole(c.say)
 	t.modulate.a = 0
 	var tw := t.create_tween()
 	tw.tween_property(t, "modulate:a", 1.0, 0.25)
@@ -326,11 +343,12 @@ func _on_tapped(id: String) -> void:
 # 종이 한 장: 편지, 수첩, 결말, 답장이 같이 쓴다
 
 func open_sheet(text: String, writing := false, ending := false) -> void:
-	%SheetText.text = text
+	%SheetText.text = whole(text)
 	%SheetText.custom_minimum_size.x = %Paper.custom_minimum_size.x - 32
 	%Draw.visible = writing
 	%Erase.visible = writing
 	%Again.visible = ending
+	%Sheet.color.a = 0.25 if ending else 0.72
 	%Sheet.show()
 	%SheetScroll.scroll_vertical = 0
 	await get_tree().process_frame  # 글 높이가 나온 다음에 맞춘다
@@ -356,6 +374,7 @@ func open_reply() -> void:
 func open_ending(c: Dictionary) -> void:
 	open_sheet("[font_size=32]%s[/font_size]\n\n%s\n\n[color=#7a6a50]재료 %d개, 조합 %d개, %s[/color]" % [c.title, c.after, picks.size() - 1, fired.size(), %Points.text], false, true)
 	%Globe.jolt()
+	%Globe.fade(c.get("fade", 1.0))
 
 
 func open_book() -> void:

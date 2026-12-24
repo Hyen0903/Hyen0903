@@ -5,6 +5,7 @@ class_name Piece extends Node2D
 const S := 720.0  # 유리 안쪽 그림판의 한 변
 const FOOT := {"back": 0.5, "air": 0.5, "wall": 0.5, "hang": 0.0, "ground": 0.0}  # 그림의 어디가 자리에 닿나. 나머지는 바닥(1)
 const DEPTH := {"back": 0, "far": 100, "ground": 200, "air": 320, "wall": 330, "hang": 340, "flat": 350, "floor": 400, "stand": 400, "table": 600}
+const HAZE := {"far": 0.30, "air": 0.18, "ground": 0.06, "wall": 0.12, "hang": 0.10, "floor": 0.10, "stand": 0.10, "flat": 0.06, "table": 0.05}  # 자리마다 공기에 묻히는 정도
 const HUES := 7
 
 var id := ""
@@ -17,6 +18,7 @@ var shakes := 0
 var small := 1.0
 var art := Sprite2D.new()
 var shadow := Sprite2D.new()
+var cast := Sprite2D.new()  # 바닥에 눕힌 그림자
 var glow := Sprite2D.new()
 var extra := Node2D.new()  # 얹은 그림, 빛살, 이름표
 var beam := Polygon2D.new()
@@ -26,10 +28,25 @@ var turn := 0.0
 var swell := 1.0
 
 static var soft: Texture2D  # 그림자와 불빛에 쓰는 둥근 번짐
+static var moods := {}
 
 
 static func pic(name: String) -> Texture2D:
 	return load("res://snow/items/%s.webp" % name)
+
+
+## 그림의 가로줄마다 평균색. [0]이 맨 위, [-1]이 맨 아래
+static func mood(name: String) -> Array:
+	if not moods.has(name):
+		var img := pic(name).get_image()
+		while mini(img.get_width(), img.get_height()) > 7:
+			img.shrink_x2()
+		moods[name] = range(img.get_height()).map(func(y):
+			var sum := Color(0, 0, 0)
+			for x in img.get_width():
+				sum += img.get_pixel(x, y) / img.get_width()
+			return sum)
+	return moods[name]
 
 
 func _init() -> void:
@@ -44,6 +61,9 @@ func _init() -> void:
 		soft.fill_to = Vector2(0.5, 0.0)
 	shadow.texture = soft
 	shadow.modulate = Color(0.10, 0.10, 0.20, 0.5)
+	cast.skew = -0.9
+	art.material = ShaderMaterial.new()
+	art.material.shader = preload("res://snow/piece.gdshader")
 	glow.texture = soft
 	glow.material = CanvasItemMaterial.new()
 	glow.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -51,7 +71,7 @@ func _init() -> void:
 	beam.polygon = [Vector2.ZERO, Vector2(S, -70), Vector2(S, 70), Vector2.ZERO, Vector2(-S, 50), Vector2(-S, -50)]
 	beam.polygons = [[0, 1, 2], [3, 4, 5]]
 	beam.color = Color(1, 0.9, 0.6, 0.34)
-	for n in [shadow, art, extra, glow, beam]:
+	for n in [cast, shadow, art, extra, glow, beam]:
 		add_child(n)
 
 
@@ -62,17 +82,24 @@ func setup(new_spec: Dictionary) -> void:
 	beam.visible = spec.fx.has("빛살")
 	shadow.visible = spec.zone in ["stand", "floor", "table"] and not spec.on
 	art.modulate = spec.tint * (Color.from_hsv((hue - 1) / float(HUES - 1), 0.45, 1.0) if hue else Color.WHITE)
-	art.material = null
-	if spec.fx.has("소용돌이") or spec.fx.has("일렁"):
-		art.material = ShaderMaterial.new()
-		art.material.shader = preload("res://snow/wave.gdshader")
-		art.material.set_shader_parameter("swirl", spec.fx.has("소용돌이"))
+	cast.visible = shadow.visible and spec.zone != "table"
+	cast.texture = art.texture
+	cast.modulate = Color(spec.mood.soil * 0.25, 0.34)
+	var mat: ShaderMaterial = art.material
+	for k in spec.mood:
+		mat.set_shader_parameter(k, spec.mood[k])
+	mat.set_shader_parameter("haze", HAZE.get(spec.zone, 0.0))
+	mat.set_shader_parameter("root", 0.55 if shadow.visible else 0.0)
+	mat.set_shader_parameter("wave", 2 if spec.fx.has("소용돌이") else 1 if spec.fx.has("일렁") else 0)
+	var plain: ShaderMaterial = mat.duplicate()  # 얹은 그림은 땅에 안 닿는다
+	plain.set_shader_parameter("root", 0.0)
 	for n in extra.get_children():
 		n.queue_free()
 	var dim := art.texture.get_size()
 	for o in spec.over + ([[spec.pic, 1.0, 1.35, 0.5]] if spec.fx.has("겹") else []):
 		var s := Sprite2D.new()
 		s.texture = pic(o[0])
+		s.material = plain
 		s.scale = Vector2.ONE * maxf(dim.x, dim.y) * o[1] / maxf(s.texture.get_width(), s.texture.get_height())
 		s.position = (Vector2(o[2], o[3]) - Vector2(0.5, 0.5)) * dim
 		if spec.fx.has("겹"):
@@ -98,7 +125,7 @@ func box() -> Vector2:
 		var h := host.box()
 		side = spec.size * maxf(h.x, h.y)
 	elif spec.zone == "stand":
-		side *= remap(spot.y, 0.70, 0.95, 0.72, 1.12) * small
+		side *= remap(spot.y, 0.70, 0.95, 0.62, 1.08) * small
 	elif spec.zone in ["floor", "table"]:
 		side *= small
 	var tex := art.texture.get_size()
@@ -142,6 +169,10 @@ func place() -> void:
 	shadow.scale = Vector2(b.x * 0.95, b.x * 0.2) / soft.get_size()
 	shadow.position = Vector2(0, -b.x * 0.02)
 	shadow.self_modulate.a = clampf(1.0 + off.y / 200.0, 0.2, 1.0)
+	cast.flip_h = back
+	cast.offset = Vector2(0, -art.texture.get_height() / 2.0)
+	cast.scale = art.scale * Vector2(1, 0.30)
+	cast.self_modulate.a = shadow.self_modulate.a
 	glow.position = art.position
 	glow.scale = Vector2.ONE * maxf(b.x, b.y) * 1.7 / soft.get_width()
 	glow.self_modulate.a = 0.34 + 0.06 * sin(t * 5.0) + 0.04 * sin(t * 13.0)

@@ -6,7 +6,7 @@ signal changed  # 자리나 김에 쓴 글씨가 바뀌어 저장할 때
 
 const S := Piece.S
 ## 자리마다 알아서 놓을 때의 범위
-const AREA := {"far": Rect2(0.30, 0.64, 0.40, 0.03), "air": Rect2(0.22, 0.17, 0.56, 0.24), "wall": Rect2(0.24, 0.27, 0.52, 0.2), "hang": Rect2(0.32, 0.02, 0.36, 0.01), "flat": Rect2(0.5, 0.86, 0, 0),
+const AREA := {"far": Rect2(0.24, 0.63, 0.52, 0.05), "air": Rect2(0.22, 0.17, 0.56, 0.24), "wall": Rect2(0.24, 0.27, 0.52, 0.2), "hang": Rect2(0.32, 0.02, 0.36, 0.01), "flat": Rect2(0.5, 0.86, 0, 0),
 	"floor": Rect2(0.18, 0.71, 0.64, 0.08), "stand": Rect2(0.18, 0.72, 0.64, 0.19), "table": Rect2(0.24, 0.88, 0.52, 0.07), "back": Rect2(0.5, 0.5, 0, 0)}
 const SOUNDS := {"종": "bell", "피아노": "piano", "바이올린": "violin", "북": "drum", "똑똑": "knock", "새": "bird", "기적": "whistle", "째깍": "tick", "반짝": "glint", "바람": "wind", "물": "water", "불": "fire", "오르골": "musicbox", "딩": "chime"}
 
@@ -51,9 +51,9 @@ func _ready() -> void:
 	table.texture = Piece.pic("table")
 	table.position = Vector2(S / 2, S * 0.9)
 	table.z_index = 590
-	snow.z_index = 1000
-	for n in [empty, table, snow]:
+	for n in [empty, table]:
 		world.add_child(n)
+	view.add_child(snow)  # 붓질을 거치면 눈송이가 뭉개져서 유리 위에 따로 그린다
 	stand.texture = preload("res://snow/ui/stand.webp")
 	glass.shader = preload("res://snow/glass.gdshader")
 	view.material = glass
@@ -142,7 +142,9 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 	chapter = now
 	empty.texture = Piece.pic("empty%d" % now)
 	table.visible = now == 2
-	var want := all.keys().filter(func(id): return all[id].chapter == now and not all[id].gone)
+	# 3장에는 1장에서 꾸민 풍경이 저녁 빛으로 남는다
+	var want := all.keys().filter(func(id): return not all[id].gone and (all[id].chapter == now or now == 3 and all[id].chapter == 1 and all[id].zone in ["back", "ground", "far"]))
+	var moods := _mood(want, all)
 	for id in pieces.keys():
 		if id not in want:
 			var p: Piece = pieces[id]
@@ -156,7 +158,7 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 				p.queue_free()
 	for id in want:
 		var s: Dictionary = all[id]
-		var key := "%d%s" % [now, s.zone]
+		var key := "%d%s" % [s.chapter, s.zone]
 		if not places.has(id) or places[id][4] != key:
 			var at := _free_spot(id, s, all)
 			places[id] = [at.x, at.y, false, places[id][3] if places.has(id) else 0, key]
@@ -175,6 +177,7 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 		p.hue = int(places[id][3])
 		p.small = 0.6 if globals.has("작게") else 1.0
 	for id in want:
+		all[id].mood = moods.lamp if now == 3 and all[id].chapter == 3 else moods.table if all[id].zone == "table" else moods.back if all[id].zone == "back" else moods.air if all[id].zone in ["air", "hang"] else moods.near
 		pieces[id].spec = all[id]
 		pieces[id].host = pieces.get(all[id].on[0]) if all[id].on else null
 	for id in want:
@@ -184,9 +187,26 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 		kind = kinds[-1]
 	sounds = globals["소리"]
 	snow.up = globals.has("거꾸로")
-	glass.set_shader_parameter("brush", globals.has("붓질"))
+	glass.set_shader_parameter("brush", 3.2 if globals.has("붓질") else 1.1)
 	breathe()
 	create_tween().tween_property(glass, "shader_parameter/tint", Color(globals["빛깔"][1]) if globals.has("빛깔") else Color.WHITE, 0.8)
+
+
+## 배경 그림에서 공기 색과 땅 색과 빛을 뽑는다. 재료는 여기에 맞춰 물든다
+func _mood(want: Array, all: Dictionary) -> Dictionary:
+	var of := func(zone): return want.filter(func(id): return all[id].zone == zone)
+	var rows := Piece.mood(of.call("back")[0] if of.call("back") else "empty%d" % chapter)
+	var ground: Array = of.call("ground")
+	var dusk := Color(0.62, 0.56, 0.78) if chapter == 3 and of.call("back") else Color.WHITE
+	var sky: Color = rows[0] * dusk
+	var air: Color = rows[rows.size() / 2] * dusk
+	var soil: Color = (Piece.mood(ground[-1])[-1] if ground else rows[-1]) * dusk
+	var mid := sky.lerp(air, 0.5)
+	var light := Color.WHITE.lerp(mid / maxf(0.2, maxf(mid.r, maxf(mid.g, mid.b))), 0.4) * lerpf(1.0, clampf(mid.get_luminance() / 0.55, 0.4, 1.1), 0.45)
+	light *= Color.WHITE.lerp(dusk, 0.6)
+	return {"back": {"air": air, "soil": soil, "light": dusk}, "near": {"air": air, "soil": soil, "light": light}, "air": {"air": sky, "soil": soil, "light": light},
+		"lamp": {"air": air, "soil": soil, "light": Color(1.12, 1.0, 0.84)},  # 3장 사람들은 등불을 받는다
+		"table": {"air": air, "soil": Color("7a4a22"), "light": light}}
 
 
 ## 김은 글씨를 쓸 때만 짙게 서린다
@@ -210,7 +230,8 @@ func _free_spot(id: String, spec: Dictionary, all: Dictionary) -> Vector2:
 			if o != id and places[o][4] == "%d%s" % [spec.chapter, spec.zone] and all.has(o):
 				near = minf(near, p.distance_to(Vector2(places[o][0], places[o][1])) - all[o].size * 0.3)
 		var edge: float = (p - Vector2(0.5, 0.5 + spec.size * (0.0 if spec.zone in ["air", "wall"] else 0.4))).length() + spec.size * 0.35
-		near -= maxf(0.0, edge - 0.48) * 6.0  # 유리 가장자리에서 잘리지 않게
+		if spec.zone != "far":
+			near -= maxf(0.0, edge - 0.48) * 6.0  # 유리 가장자리에서 잘리지 않게
 		if near > score:
 			score = near
 			best = p
@@ -231,6 +252,12 @@ func shake(power: float) -> void:
 		create_tween().tween_property(glass, "shader_parameter/smear", 0.0, 3.5)
 
 
+## 결말에서 재료를 희미하게 지운다
+func fade(to: float) -> void:
+	for p in pieces.values():
+		p.create_tween().tween_property(p, "modulate:a", to, 1.6)
+
+
 ## 단추로 흔들기
 func jolt() -> void:
 	speed += Vector2([-1, 1].pick_random() * 900, -260)
@@ -245,6 +272,7 @@ func _process(delta: float) -> void:
 	var r := rect()
 	view.position = r.position + lag
 	view.size = r.size
+	snow.scale = r.size / S
 	stand.size = Vector2(r.size.x * 0.80, r.size.x * 0.80 * 210 / 760)
 	stand.position = r.position + Vector2(r.size.x * 0.10, r.size.y * 0.915) + lag * 0.7
 

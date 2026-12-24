@@ -2,7 +2,7 @@ shader_type canvas_item;
 // 유리구슬: 안쪽 그림을 동그랗게 자르고, 가장자리를 휘고, 한 가지 빛으로 묶는다
 uniform vec3 tint = vec3(1.0);
 uniform float smear = 0.0;  // 젖은 물감처럼 번짐
-uniform bool brush = false;  // 굵은 붓질
+uniform float brush = 1.1;  // 붓 굵기
 uniform float fog = 0.0;  // 김
 uniform sampler2D ink : filter_linear;  // 김을 닦은 자리
 
@@ -11,22 +11,21 @@ void fragment() {
 	float r = length(p);
 	vec2 uv = p * (1.0 - 0.10 * smoothstep(0.55, 1.0, r)) * 0.5 + 0.5;
 	uv += smear * 0.035 * vec2(sin(uv.y * 21.0 + TIME * 2.0), cos(uv.x * 17.0 - TIME * 1.7));
-	vec3 c = texture(TEXTURE, uv).rgb;
-	if (brush) {  // 네 귀퉁이 가운데 가장 고른 쪽의 색을 고른다(구와하라). 색이 뭉쳐 붓 자국이 된다
-		float low = 9.0;
-		for (int q = 0; q < 4; q++) {
-			vec2 dir = vec2(float(q % 2) * 2.0 - 1.0, float(q / 2) * 2.0 - 1.0) * TEXTURE_PIXEL_SIZE * 2.6;
-			vec3 m = vec3(0.0), s = vec3(0.0);
-			for (int i = 0; i < 9; i++) {
-				vec3 t = texture(TEXTURE, uv + dir * vec2(float(i % 3), float(i / 3))).rgb;
-				m += t / 9.0;
-				s += t * t / 9.0;
-			}
-			float e = dot(s - m * m, vec3(1.0));
-			if (e < low) {
-				low = e;
-				c = m;
-			}
+	// 네 귀퉁이 가운데 가장 고른 쪽의 색을 고른다(구와하라). 색이 뭉쳐 모두 한 붓으로 그린 것처럼 된다
+	vec3 c = vec3(0.0);
+	float low = 9.0;
+	for (int q = 0; q < 4; q++) {
+		vec2 dir = vec2(float(q % 2) * 2.0 - 1.0, float(q / 2) * 2.0 - 1.0) * TEXTURE_PIXEL_SIZE * brush;
+		vec3 m = vec3(0.0), s = vec3(0.0);
+		for (int i = 0; i < 9; i++) {
+			vec3 t = texture(TEXTURE, uv + dir * vec2(float(i % 3), float(i / 3))).rgb;
+			m += t / 9.0;
+			s += t * t / 9.0;
+		}
+		float e = dot(s - m * m, vec3(1.0));
+		if (e < low) {
+			low = e;
+			c = m;
 		}
 	}
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.12) * tint;

@@ -37,6 +37,8 @@ FADE = {'church': .3, 'mountain': .3, 'iceberg': .25, 'windmill': .22, 'cottage'
 BRIGHT = {'desk': .72, 'letter': .86, 'inkwell': .84, 'chandelier': .82, 'rockinghorse': 1.9, 'drum': 1.6, 'candle': 1.25, 'kettle': 1.7, 'stairs': 1.9, 'chess': 1.5, 'starlantern': 1.5, 'mirrorface': 1.35, 'crow': 1.1, 'santa': 1.3, 'violin': 1.2, 'bubble': 1.35, 'wine': 1.15, 'aurora': 1.45, 'crystal': 1.2, 'rainbow': 1.2, 'cheshire': 1.25, 'marbles': 1.15}
 WIDE = {'snowwood', 'village', 'avenue', 'river', 'clouds', 'rainbow', 'brook', 'canal', 'waterfall', 'birches', 'skaters', 'wayhome', 'mountain', 'iceberg', 'church', 'cottage', 'windmill'}
 
+FAR = {'snowwood', 'village', 'avenue', 'river', 'brook', 'canal', 'waterfall', 'birches', 'wayhome'}  # 먼 풍경. 네모난 티가 안 나게 옆과 위를 넓게 푼다
+
 blur = lambda a, s: cv2.GaussianBlur(a.astype(np.float32), (0, 0), s)
 def noise(h, w, s): n = blur(rng.standard_normal((h, w)), s); return n / n.std()
 def load(i):
@@ -96,7 +98,7 @@ def make(i):
         elif k == 'p': m = trim(a, how[1])
         elif k == 's': m = outline(a, how[1], 1.2); m = brushy(m, how[2]) if how[2] > 2 else m
         elif k == 'e': _, cx, cy, rx, ry, s = how; d = 1 - np.hypot((xx / w - cx) / rx, (yy / h - cy) / ry); n = noise(h, w, w / 40) * .03 if s > 3 else 0; m = np.clip((d + n) * min(w, h) * .5 / (s * (6 if s > 3 else 1)), 0, 1)
-        elif k == 'f': m = feather(a, *how[1:5])
+        elif k == 'f': m = feather(a, *(np.maximum(how[1:5], (.38, .34, .38, .16)) if i in FAR else how[1:5]))
         elif k == 'r': m = np.ones((h, w), np.float32)
         elif k == 'b': s = 760 / min(h, w); a = cv2.resize(a, None, fx=s, fy=s, interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC); h, w = a.shape[:2]; y0 = 0 if i in ('moon',) else (h - 760) // 2; a = a[y0:y0 + 760, (w - 760) // 2:(w - 760) // 2 + 760]; m = np.ones((760, 760), np.float32)
         elif k == 'g': a = cv2.resize(a[int(h * how[1]):], (900, 420), interpolation=cv2.INTER_AREA); n = noise(420, 900, 14); y = np.arange(420)[:, None]; m = np.clip((y - 34 - n * 9) / 16, 0, 1) * np.ones((420, 900), np.float32)

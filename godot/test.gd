@@ -108,6 +108,9 @@ func snowglobe() -> void:
 				if not FileAccess.file_exists("res://snow/%s/%s.webp.import" % [dir, c.id]):
 					check(false, "재료 그림이 있음: %s/%s" % [dir, c.id])
 	globe.free()
+	for c in r.at.values().filter(func(c): return c.get("zone", c.row.get("zone", "")) in ["back", "ground"]):  # 재료를 물들일 색이 나오나
+		var rows := Piece.mood(c.id)
+		check(rows.size() > 2 and rows[-1].get_luminance() > 0.02 and rows[-1].get_luminance() < 1.0, "%s: 배경색을 뽑는다" % c.id)
 	var font: Font = load("res://snow/theme.tres").default_font
 	for file in DirAccess.get_files_at("res://snow"):
 		var code := FileAccess.get_file_as_string("res://snow/" + file) if file.get_extension() in ["gd", "tscn"] else ""
