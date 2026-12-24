@@ -15,4 +15,6 @@ python layers.py ../../godot cat     # 하나만
 
 그림 하나를 더하려면 `layers.py`에 선택지 id와 같은 이름의 함수를 만들고 `@layer`를 붙입니다. (이미 있는 함수와 겹치면 `ink_`처럼 밑줄을 붙임)
 
+다락방 배경의 빈 방(`room.webp`)은 `bg.py`의 `room()`을 `../strokes.py`로 다시 그린 것입니다.
+
 작품 제목과 작가: `https://www.metmuseum.org/art/collection/search/<번호>`

@@ -2,6 +2,8 @@ from kit import *
 import bg, kit, sys
 from concurrent.futures import ProcessPoolExecutor
 L, G = {}, sys.argv[1]
+# 조각들을 배경과 같은 달빛(군청, 금색, 종이색)으로 묶는 정도. 튀는 것일수록 세게
+TONE = {**dict.fromkeys('coat wet wall seep drawer net lighthouse'.split(), .85), 'lamp': .2, 'gray': 0, 'blur': 0, 'moon': 0}
 def layer(f): L[f.__name__.rstrip('_')] = f; return f
 R = lambda n: np.random.default_rng(n)
 def tex(i, box, w, h, k=1.0): return lit(src(i, box, int(w), int(h)), k)
@@ -48,7 +50,7 @@ def paint():  # 서툰 손: 색이 튀고 검지가 조금 길다
     h, w = arm.shape[:2]; tip = np.dstack([arm[..., :3], arm[..., 3] * poly([(140, 60), (215, 90), (262, 140), (222, 190), (150, 130)], 1, w, h)]); c = np.zeros((h + 80, w + 80, 4), np.float32)
     for k in (48, 32, 16):
         b = np.zeros_like(c); y, x = 80 - int(k * .63), 80 - int(k * .78); b[y:y + h, x:x + w] = tip[:c.shape[0] - y, :c.shape[1] - x]; c = over(c, b)
-    b = np.zeros_like(c); b[80:, 80:] = arm; c = over(c, b); g = c[..., :3]; c[..., :3] = np.clip((g - .5) * 1.25 + .5 + [.10, -.02, -.04], 0, 1); return put(blank(), c, -146, 180, -58, size=524, shadow=.55)
+    b = np.zeros_like(c); b[80:, 80:] = arm; c = over(c, b); g = c[..., :3]; c[..., :3] = np.clip((g - .5) * 1.12 + .5 + [.04, -.02, -.02], 0, 1); return put(blank(), c, -146, 180, -58, size=524, shadow=.55)
 @layer
 def ask(): return hand(np.dstack([np.clip(lum(arm)[..., None] * [1.18, .98, .80] * .75 + arm[..., :3] * [.42, .33, .55] + .03, 0, 1) * onlyhand[..., None] + arm[..., :3] * (1 - onlyhand[..., None]), arm[..., 3]]))
 
@@ -57,15 +59,15 @@ def bust():
     a = np.asarray(Image.open('cutout/self.png').convert('RGB'), np.float32) / 255; h, w = a.shape[:2]; return np.dstack([a, poly(SELF, 1.2, w, h)])
 @layer
 def painter():
-    a = bust(); a[..., :3] = lit(a[..., :3], 1.02); return put(blank(), a, 235, 335, size=325, shadow=.6)
+    a = bust(); a[..., :3] = lit(a[..., :3], 1.02); return put(blank(), a, 268, 372, size=292, shadow=.6)
 @layer
 def raincoat():  # 옷과 모자만 남은 사람
     a = bust(); h, w = a.shape[:2]; l = lum(a)[..., None]; f = poly([(x * 556 / 440, y * 556 / 440) for x, y in [(118,172),(200,158),(300,162),(330,215),(322,262),(316,300),(262,362),(205,425),(160,350),(128,300)]], 3, w, h)[..., None]
     y = np.clip(np.stack([l[..., 0] * 1.75 + .06, l[..., 0] * 1.30, l[..., 0] * .30], -1), 0, 1); k = np.clip(l * .16, 0, 1) * np.array([.6, .7, 1.4])
-    a[..., :3] = lit(y * (1 - f) + k * f, 1.0); return put(blank(), a, 235, 335, size=325, shadow=.6)
+    a[..., :3] = lit(y * (1 - f) + k * f, 1.0); return put(blank(), a, 268, 372, size=292, shadow=.6)
 @layer
 def critic():
-    a = ready('arles'); a[..., :3] = lit(a[..., :3], 1.12); i = 400; return put(blank(), a, 505, H + 14 - a.shape[0] * i / a.shape[1], size=i, shadow=.6)
+    a = ready('arles'); a[..., :3] = lit(a[..., :3], 1.12); i = 355; return put(blank(), a, 545, H + 14 - a.shape[0] * i / a.shape[1], size=i, shadow=.6)
 def kitty(w):
     a = ready('cat', w); h = a.shape[0]; p = pencil(np.clip(a[..., :3] * 2.2, 0, 1), .9); e = np.clip((np.arange(w)[None] - w * .42 + noise(6, h, w) * w * .03) / 4, 0, 1)[..., None]
     a[..., :3] = lit(np.clip(a[..., :3] * 1.75, 0, 1), 1.05) * e + lit(p, 1.1) * (1 - e); return a
@@ -92,13 +94,13 @@ def count():
 @layer
 def coat():
     c = blank()
-    for t, x, y, w, h, r, s in ((TEAL, 205, 26, 300, 46, 3, 1), (GREEN, 175, 66, 270, 44, -2, 2), (YEL, 320, 92, 190, 36, 4, 5), (SKY, 230, 118, 260, 42, 1, 3)): c = dab(c, t, x, y, w, h, r, s, 1.05)
+    for t, x, y, w, h, r, s in ((SKY, 205, 30, 280, 46, 3, 1), (TEAL, 180, 68, 250, 44, -2, 2), (YEL, 300, 100, 150, 30, 4, 5)): c = dab(c, t, x, y, w, h, r, s, 1.05)
     return c
 def under(w, h): a = paper(w, h).copy(); k = ink(336318, (.05, .12, .95, .95), w, h); return a * (1 - k[..., 3:] * .8) + k[..., :3] * k[..., 3:] * .8  # 물감 밑의 펜 밑그림
 @layer
 def knife():
-    c = blank(); u = under(W, H)
-    for i, (x, y, w, h) in enumerate(((840, 60, 250, 40), (870, 96, 270, 34), (880, 136, 190, 26))): c = put(c, np.dstack([u[y:y + h, x:x + w], bristle(w, h, i + 20, .4)]), x, y, 24, shadow=.5)
+    c = blank(); u = paper(W, H)
+    for i, (x, y, w, h) in enumerate(((850, 70, 210, 34), (880, 104, 170, 26))): c = put(c, np.dstack([u[y:y + h, x:x + w], bristle(w, h, i + 20, .4)]), x, y, 24, shadow=.5)
     return c
 @layer
 def ink_():
@@ -146,7 +148,7 @@ def easel(c, x, y, w, h):
 def canvas():
     x, y, w = 385, 150, 215; a = src(437984, (.03, .04, .97, .985), w); h = a.shape[0]; s = pencil(a, .9); m = poly([(118, 176), (150, 170), (150, 208), (122, 216), (96, 206), (98, 190)], 2, w, h)[..., None]
     a = lit(a, 1.15) * (1 - m) + lit(s, 1.15) * m; a[:4] = a[-4:] = a[:, :4] = a[:, -4:] = [.55, .38, .16]; c = put(easel(blank(), x, y, w, h), a, x, y, shadow=.6)
-    t = src(437130, (.02, .62, .5, .98), 300, 190); q = np.dstack([lit(np.clip(t * 1.15, 0, 1), 1.05), poly([(18, 8), (110, 0), (225, 4), (262, 26), (268, 100), (250, 172), (236, 118), (205, 92), (170, 112), (130, 104), (92, 124), (60, 104), (40, 150), (22, 110), (8, 50)], 1, 300, 190)]); return put(c, q, x - 30, y - 22, shadow=.6)
+    t = src(437130, (.02, .74, .42, .98), 300, 190); q = np.dstack([lit(np.clip(t * 1.15, 0, 1), 1.05), poly([(18, 8), (110, 0), (225, 4), (262, 26), (268, 100), (250, 172), (236, 118), (205, 92), (170, 112), (130, 104), (92, 124), (60, 104), (40, 150), (22, 110), (8, 50)], 1, 300, 190)]); return put(c, q, x - 30, y - 22, shadow=.6)
 @layer
 def letters():
     c = blank(); r = R(12); hw = ink(337497, (.095, .915, .42, .957), 74, 22)
@@ -194,7 +196,7 @@ def drips(c, xs, y0=0, lens=(60, 190), seed=0, cols=(SKY, TEAL, GREEN, YEL)):
         cv2.ellipse(m, (w // 2 + 7, l), (w // 2 + 1, int(w * .62)), 0, 0, 360, 1, -1); t = tex(*cols[i % len(cols)], m.shape[1], m.shape[0], 1.25); hl = np.exp(-((np.arange(m.shape[1])[None] - w * .35 - 7) / 1.8) ** 2)[..., None] * .22; c = put(c, np.dstack([np.clip(t + hl, 0, 1), soft(m, .8)]).astype(np.float32), x, y0, shadow=.45)
     return c
 @layer
-def wet(): return drips(blank(), (30, 70, 160, 385, 420, 560, 735, 770, 905, 940, 1120, 1165, 1230), -6, (50, 200), 3)
+def wet(): return drips(blank(), (70, 385, 420, 738, 940, 1165), -6, (40, 130), 3)
 
 SHROUD = [(262,0),(330,30),(352,80),(345,130),(420,330),(470,560),(455,700),(380,760),(140,770),(90,650),(120,420),(190,200),(200,120),(190,60),(215,20)]
 def figure(kind):
@@ -209,7 +211,7 @@ def run():
 def wall():
     c = torn(1150, 10, 2); w, h = 150, H + 60; t = cv2.rotate(src(436535, (.2, .85, .8, .975), h, w), cv2.ROTATE_90_CLOCKWISE); t = grain(lit(np.clip(t * 1.1, 0, 1), 1.05), 436535, (.05, .86, .3, .97), 1.4); e = noise(16, h, w) * 9 + noise(5, h, w) * 4; x = np.arange(w)[None]
     c = put(c, np.dstack([t, np.clip((x - 14 + e) / 2, 0, 1) * np.clip((w - 14 - x + e) / 2, 0, 1)]).astype(np.float32), 1030, -30, shadow=.8)
-    for i in range(26): r = R(100 + i); c = dab(c, (WHEAT, YEL, (437984, (0, .66, .12, .9)))[i % 3], 1022 + r.integers(0, 60), i * 28 - 16, 104, 30, float(r.uniform(-24, 24)), i, 1.1, .6)
+    for i in range(42): r = R(100 + i); c = dab(c, (SKY, SKY, SKY, WHEAT)[r.integers(4)], 1012 + i % 3 * 40 + r.integers(-8, 9), i // 3 * 56 - 90 + r.integers(-20, 20), 150, 42, float(r.uniform(72, 108)), i, 1.0, .5)
     return c
 @layer
 def line(): return over(torn(1100, 9, 3), stroke([(1096, -20), (1080, 120), (1102, 260), (1082, 400), (1100, 540), (1084, 740)], 18, seed=7))
@@ -245,8 +247,8 @@ def scrape():
 def sign(): return over(sun(blank()), label(True))
 @layer
 def sail():
-    c = sun(blank()); e = noise(20) * 10 + noise(4) * 3; yy, xx = np.mgrid[:H, :W]; d = np.minimum(xx - 760 + e - (yy - 420) * .25, np.minimum(yy - 300 + (xx - 760) * .06 + e, 640 - yy + e)); m = np.clip(d / 1.5, 0, 1); s = blank(); s[..., :3] = [.02, .03, .1]; s[..., 3] = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 9) * .7; c = over(over(c, s), np.dstack([paper(W, H), m]).astype(np.float32))
-    c = over(c, stroke([(560, 640), (700, 560), (840, 520), (960, 470), (1090, 420), (1150, 404)], 9, (.12, .22, .62), 4)); a = ready('skiff'); a[..., :3] = lit(a[..., :3], 1.15); return put(c, a, 1095, 300, 5, size=130, shadow=.35)
+    c = sun(blank()); e = noise(20) * 10 + noise(4) * 3; yy, xx = np.mgrid[:H, :W]; d = np.minimum(xx - 760 + e - (yy - 420) * .25, np.minimum(yy - 300 + (xx - 760) * .06 + e, 515 - yy + e)); m = np.clip(d / 1.5, 0, 1); s = blank(); s[..., :3] = [.02, .03, .1]; s[..., 3] = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 9) * .7; c = over(over(c, s), np.dstack([paper(W, H), m]).astype(np.float32))
+    c = over(c, stroke([(560, 545), (700, 500), (840, 474), (960, 444), (1090, 412), (1150, 404)], 9, (.12, .22, .62), 4)); a = ready('skiff'); a[..., :3] = lit(a[..., :3], 1.15); return put(c, a, 1095, 300, 5, size=130, shadow=.35)
 @layer
 def root(): t = cyp(1.5); t[..., :3] = np.clip(t[..., :3] * [1.5, 1.25, .75], 0, 1); return put(legs(sun(blank()), 532, 640, .7), t[:, ::-1], 462, 652 - t.shape[0] * 140 / t.shape[1], size=140, shadow=.5)
 @layer
@@ -262,7 +264,7 @@ def finish():
 def bgs(n):
     kit.rng = bg.rng = np.random.default_rng(3); save(getattr(bg, n)(), f'out/{n}.png')
 def make(n):
-    kit.rng = globals()['rng'] = np.random.default_rng(sum(map(ord, n))); c = L[n](); a = c[..., 3:]; c = np.dstack([np.where(a > .003, c[..., :3], 0), a])
+    kit.rng = globals()['rng'] = np.random.default_rng(sum(map(ord, n))); c = L[n](); k = TONE.get(n, .5) * np.clip((.92 - lum(c)) / .15, 0, 1)[..., None]; c[..., :3] = c[..., :3] * (1 - k) + night(c[..., :3], .9) * k; a = c[..., 3:]; c = np.dstack([np.where(a > .003, c[..., :3], 0), a])
     Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).save(f'{G}/layers/{n}.webp', quality=86, alpha_quality=90, method=4)
 if __name__ == '__main__':  # python layers.py <godot 폴더> [id ...]
     cv2.setNumThreads(1)

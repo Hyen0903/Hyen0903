@@ -1,5 +1,5 @@
 from kit import *
-import sys
+import os
 def lugger():  # 오른쪽 큰 배: (원본색 그림, 오려 낸 모양)
     m = src(438144, (.01, .02, .99, .02 + .98 * 3807 / 3104 * 9 / 16), W, H)
     return m, cut(m, [LUG], 15, 25)[..., 3] * np.clip((.60 - cv2.GaussianBlur(lum(m), (0, 0), 1.2)) / .06, 0, 1)
@@ -26,11 +26,15 @@ def frame(c, i, box, x, y, w, rot, part=1.0, h=None):  # 기대 놓은 그림. p
     a = src(i, box, w, h); hh = a.shape[0]; s = pencil(a); e = np.clip((part * w + noise(9, hh, w) * 14 - np.arange(w)[None]) / 5, 0, 1)[..., None]
     a = lit(a, 1.05) * e + lit(s, .88) * (1 - e); a[:3] = a[-3:] = .25; a[:, :3] = a[:, -3:] = .25
     return put(c, a, x, y, rot, shadow=.75)
-def attic():
+def room():  # 빈 방. room.webp는 이걸 strokes.py로 다시 그린 것
     a = np.asarray(Image.open('src/441933.jpg').convert('RGB').resize((960, 766), Image.LANCZOS), np.float32) / 255
     a = a[24:744, 12:950]; pad = W - a.shape[1]; a = np.hstack([np.pad(a[:, :190], ((0, 0), (pad, 0), (0, 0)), 'symmetric')[:, :pad], a])
     a = np.clip((a - .06) * 1.75, 0, 1); l = lum(a)[..., None]; n = night(l + (a - l) * .25, keep=.35, gain=1.2)
     n = grain(n, 437998, (.03, .04, .75, .26), .55)
+    return n
+def attic():
+    n = np.asarray(Image.open(os.path.join(os.path.dirname(__file__), 'room.webp')).convert('RGB'), np.float32) / 255
+    n = n * .5 + night(n, .9) * .5
     n = frame(n, 436524, (.03, .04, .97, .96), 20, 330, 330, 6, .55)
     n = frame(n, 436533, (.03, .04, .97, .96), 205, 420, 250, -7, .4)
     return n

@@ -30,11 +30,13 @@ con = img(CONTENT, (w, h)); cf = feats(tf.constant(con[None]))[C]
 LAY = [9, 4.6]  # 굵은 획, 잔획의 칸 크기
 P0, IDX = [], []; yy, xx = np.mgrid[:h, :w].astype(np.float32); base = 0; org = []
 g = cv2.GaussianBlur(luma(con), (0, 0), 1.5); gx, gy = cv2.Sobel(g, 5, 1, 0), cv2.Sobel(g, 5, 0, 1)
-Jx, Jy, Jm = (cv2.GaussianBlur(q, (0, 0), 7) for q in (gx * gx - gy * gy, 2 * gx * gy, gx * gx + gy * gy)); flow = np.arctan2(Jy, Jx) / 2 + np.pi / 2  # 윤곽을 따라가는 방향
-swirl = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), 26); swirl = swirl / swirl.std() * .55; conf = np.clip(np.hypot(Jx, Jy) / (Jm + 2e-3), 0, 1)
+def lines(d):  # 폭 d 안에서 윤곽이 흐르는 방향과 그 확신
+    a, b, m = (cv2.GaussianBlur(q, (0, 0), d) for q in (gx * gx - gy * gy, 2 * gx * gy, gx * gx + gy * gy)); return a, b, np.clip(np.hypot(a, b) / (m + 2e-3), 0, 1)
+(ax, ay, near), (bx, by, _) = lines(4), lines(32); n1, n2 = np.hypot(ax, ay) + 1e-9, np.hypot(bx, by) + 1e-9
+flow = np.arctan2(ay / n1 * near + by / n2 * (1 - near), ax / n1 * near + bx / n2 * (1 - near)) / 2 + np.pi / 2  # 윤곽이 없는 데는 주변의 큰 결을 따른다
 for c in LAY:
     nx, ny = int(w // c) + 3, int(h // c) + 3; cx, cy = np.meshgrid((np.arange(nx) - .5) * c, (np.arange(ny) - .5) * c); cx = cx + rng.uniform(-.3, .3, cx.shape) * c; cy = cy + rng.uniform(-.3, .3, cy.shape) * c
-    ix, iy = (np.clip(q, 0, m - 1).astype(int) for q, m in ((cx, w), (cy, h))); co = cv2.GaussianBlur(con, (0, 0), c / 4)[iy, ix]; th = flow[iy, ix] * conf[iy, ix] + swirl[iy, ix] * .6 * (1 - conf[iy, ix] * .7)
+    ix, iy = (np.clip(q, 0, m - 1).astype(int) for q, m in ((cx, w), (cy, h))); co = cv2.GaussianBlur(con, (0, 0), c / 4)[iy, ix]; th = flow[iy, ix] + rng.normal(0, .12, ix.shape)
     P0.append(dict(o=np.stack([cx, cy], -1).reshape(-1, 2), c=np.full(cx.size, c), th=th.ravel(), co=co.reshape(-1, 3))); i0, j0 = (xx / c + .5).astype(int) - 1, (yy / c + .5).astype(int) - 1
     IDX.append((nx, ny, base, c)); base += cx.size
 O = np.concatenate([p['o'] for p in P0]).astype(np.float32); CC = np.concatenate([p['c'] for p in P0]).astype(np.float32); M = len(O); pri = rng.permutation(M)
@@ -47,7 +49,7 @@ def neigh(X, Y):  # 픽셀마다 닿을 수 있는 획 32개, 앞에 있는 것�
 nb = tf.constant(neigh(xx.ravel(), yy.ravel()), tf.int32); PX = tf.constant(np.stack([xx.ravel(), yy.ravel()], -1)[:, None, None])
 V = dict(off=tf.Variable(tf.zeros([M, 2])), th=tf.Variable(np.concatenate([p['th'] for p in P0]).astype(np.float32)), ln=tf.Variable(tf.zeros([M]) + .3), bd=tf.Variable(tf.random.normal([M], 0, .2)), wd=tf.Variable(tf.zeros([M])), op=tf.Variable(tf.zeros([M]) + 2.), co=tf.Variable(np.concatenate([p['co'] for p in P0]).astype(np.float32)))
 def curve(S):
-    d = tf.stack([tf.cos(V['th']), tf.sin(V['th'])], -1); n = tf.stack([-d[:, 1], d[:, 0]], -1); c = CC[:, None]; m = O + .45 * c * tf.tanh(V['off']); L = c * (.55 + .85 * tf.sigmoid(V['ln'])[:, None]); b = c * .3 * tf.tanh(V['bd'])[:, None]
+    d = tf.stack([tf.cos(V['th']), tf.sin(V['th'])], -1); n = tf.stack([-d[:, 1], d[:, 0]], -1); c = CC[:, None]; m = O + .45 * c * tf.tanh(V['off']); L = c * (.55 + .85 * tf.sigmoid(V['ln'])[:, None]); b = c * .16 * tf.tanh(V['bd'])[:, None]
     t = tf.reshape(tf.linspace(-1., 1., S), [1, S, 1]); return m[:, None] + d[:, None] * L[:, None] * t + n[:, None] * b[:, None] * (1 - t * t)
 def width(): return CC * (.16 + .26 * tf.sigmoid(V['wd']))
 back = tf.constant(cv2.GaussianBlur(con, (0, 0), 6).reshape(-1, 3))
@@ -58,11 +60,11 @@ def render():
 a = Image.open(STYLE); st = img(STYLE, (int(w * 1.3), int(w * 1.3 * a.height / a.width)))  # 색은 밑그림의 분포에 맞춘다
 X, Y = st.reshape(-1, 3), con.reshape(-1, 3); mx, my = X.mean(0), Y.mean(0); cx, cy = np.cov(X.T) + 1e-5 * np.eye(3), np.cov(Y.T) + 1e-5 * np.eye(3); qq = lambda c, p: (lambda e, v: (v * e ** p) @ v.T)(*np.linalg.eigh(c))
 st = np.clip((X - mx) @ (qq(cy, .5) @ qq(cx, -.5)).T + my, 0, 1).reshape(st.shape).astype(np.float32); sf = {k: tf.reshape(v, [-1, v.shape[-1]]) for k, v in feats(tf.constant(st[None])).items() if k in S}
-geo = tf.keras.optimizers.Adam(.05); col = tf.keras.optimizers.Adam(.012); gv = [V[k] for k in ('off', 'th', 'ln', 'bd', 'wd', 'op')]; pool = lambda x: tf.nn.avg_pool2d(x, 6, 6, 'VALID'); pc = pool(con[None])
+TH0 = tf.constant(V['th'].numpy()); geo = tf.keras.optimizers.Adam(.05); col = tf.keras.optimizers.Adam(.012); gv = [V[k] for k in ('off', 'th', 'ln', 'bd', 'wd', 'op')]; pool = lambda x: tf.nn.avg_pool2d(x, 6, 6, 'VALID'); pc = pool(con[None])
 @tf.function
 def step():
     with tf.GradientTape() as g:
-        v = render(); f = feats(v); l = 2.4 * tf.reduce_mean((f[C] - cf) ** 2) / tf.reduce_mean(cf ** 2) + 30. * tf.reduce_mean((pool(v) - pc) ** 2)
+        v = render(); f = feats(v); l = 2.4 * tf.reduce_mean((f[C] - cf) ** 2) / tf.reduce_mean(cf ** 2) + 60. * tf.reduce_mean((pool(v) - pc) ** 2) + 2. * tf.reduce_mean(1 - tf.cos(2 * (V['th'] - TH0)))  # 이웃한 획끼리 나란하게
         for k in S:
             ch = sf[k].shape[-1]; F = tf.reshape(f[k], [-1, ch]); n = tf.minimum(tf.shape(F)[0], 8192); pick = lambda q: tf.gather(q, tf.random.uniform([n], 0, tf.shape(q)[0], tf.int32)); a, b = pick(F), pick(sf[k]); p = tf.math.l2_normalize(tf.random.normal([ch, 48]), 0)
             l += tf.reduce_mean((tf.sort(a @ p, 0) - tf.sort(b @ p, 0)) ** 2) / (tf.reduce_mean((b @ p) ** 2) + 1e-6)
