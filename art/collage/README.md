@@ -33,6 +33,13 @@ python layers.py ../../godot cat     # 하나만
 
 작품 제목과 작가: `https://www.metmuseum.org/art/collection/search/<번호>`
 
-세 번째 게임(스노볼)은 아직 재료와 조합만 있습니다. `snow/materials.txt`는 `장|이름|화가|그림 번호|자를 자리|표시`(`M`은 메트로폴리탄, `SAAM`과 `C:`는 스미스소니언), `snow/combos.txt`는 조합표입니다. 고친 뒤에는 `python snow/sheet.py`로 검사합니다. 조합이 하나도 없는 재료, 없는 재료 이름, 겹친 조합을 잡아냅니다.
+## 스노볼 (`snow/`)
 
-    python snow/sheet.py src 글꼴.ttf out    # 그림표 만들기 (없는 원화는 받아 옴)
+`snow/materials.txt`가 재료 목록입니다. `id|이름|화가|그림 번호|자를 자리|표시` (`M`은 메트로폴리탄, `SAAM`과 `C:`는 스미스소니언). 조합표는 게임과 같은 파일(`../../godot/snow/scenario/combos.txt`)을 씁니다.
+
+`src/`(원화)와 `isnet.onnx`(배경 지우는 모델, npm `@imgly/background-removal-node@1.4.5` 안의 medium)가 있는 폴더에서 실행합니다. pip로 `onnxruntime`이 더 필요합니다.
+
+    python snow/sheet.py src 글꼴.ttf out          # 재료와 조합표 검사, 그림표 만들기 (없는 원화는 받아 옴)
+    python snow/cut.py ../../godot/snow [id ...]   # 재료를 오려 items/와 thumbs/에 넣는다. id를 안 쓰면 전부
+    python snow/cut.py ../../godot/snow extras     # 눈사람, 이글루, 빈 방, 받침대처럼 원화에 없는 것
+    python snow/sounds.py ../../godot/snow/sounds  # 효과음 (ffmpeg 필요)

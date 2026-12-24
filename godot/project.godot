@@ -4,8 +4,10 @@ config_version=5
 
 config/name="덧칠된 세계"
 config/name.fog="안개 탓"
+config/name.snow="빈 스노볼"
 run/main_scene="res://main.tscn"
 run/main_scene.fog="res://fog/main.tscn"
+run/main_scene.snow="res://snow/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 
 [display]

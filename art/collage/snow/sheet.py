@@ -9,11 +9,11 @@ S3 = "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/"
 def load():
     mats = {l.split("|")[1]: l.split("|") for l in (HERE / "materials.txt").read_text("utf8").splitlines()}
     combos, part = [], ""
-    for l in (HERE / "combos.txt").read_text("utf8").splitlines():
+    for l in (HERE / "../../../godot/snow/scenario/combos.txt").read_text("utf8").splitlines():
         if l.startswith("["):
             part = l.strip("[]")
         elif l and l[0] != "#":
-            need, name, kind, room, heart, say = l.split(" | ")
+            need, name, kind, room, heart, say, *_ = l.split(" | ")
             need = need.split(" + ")
             combos.append(dict(part=part, need=[n.lstrip("-") for n in need], gone=[n[1:] for n in need if n[0] == "-"],
                                name=name, kind=kind, room=int(room), heart=int(heart), say=say))

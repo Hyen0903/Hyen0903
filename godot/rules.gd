@@ -26,7 +26,7 @@ func _init(dir := "res://scenario") -> void:
 	for thing in rows + at.values():
 		for cond in thing.get("req", []):
 			for t in _any(cond):
-				if not at.has(t.trim_prefix("!")):
+				if not _known(t.trim_prefix("!")):
 					errors.append("%s: req에 없는 id '%s'" % [thing.title, t])
 		for p in thing.get("cost", {}):
 			if not game.get("points", {}).has(p):
@@ -62,6 +62,14 @@ func _add_row(cfg: ConfigFile, file: String, raw: String) -> void:
 		at[id] = choice
 
 
+func _known(id: String) -> bool:  # req에 적을 수 있는 이름인가
+	return at.has(id)
+
+
+func _name(id: String) -> String:
+	return at[id].title if at.has(id) else id
+
+
 func _any(cond: Variant) -> Array:
 	return cond if cond is Array else [cond]
 
@@ -77,9 +85,9 @@ func met(picks: Dictionary, thing: Dictionary) -> bool:
 
 func label(cond: Variant) -> String:
 	if cond is String and cond.begins_with("!"):
-		return "%s 선택 시 불가" % at[cond.substr(1)].title
+		return "%s 선택 시 불가" % _name(cond.substr(1))
 	return "필요: " + " 또는 ".join(_any(cond).map(func(t):
-		return at[t.substr(1)].title + " 없음" if t.begins_with("!") else at[t].title))
+		return _name(t.substr(1)) + " 없음" if t.begins_with("!") else _name(t)))
 
 
 func points(picks: Dictionary) -> Dictionary:

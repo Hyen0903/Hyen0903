@@ -21,15 +21,14 @@ func broken(text: String) -> Array:
 		file.store_string(text if f == "01.cfg" else "[game]\npoints={\"물감\": 1}\n")
 	return R.new("user://bad").errors
 
-## 게임 폴더 하나를 통째로 검사한다
-func playable(game: String) -> void:
-	var r := R.new("res://%sscenario" % game)
+## 게임 폴더 하나를 통째로 검사한다. sure는 따로 골라 본 카드
+func playable(game: String, r := R.new("res://%sscenario" % game), runs := 400, sure := {}) -> void:
 	check(r.errors.is_empty(), "%s시나리오에 오타 없음 %s" % [game, r.errors])
 	# 아무렇게나 골라도 막다른 길 없이 끝까지 가고, 못 고르는 카드가 없다
-	var seen := {}
+	var seen := sure
 	var stuck := {}
 	seed(1)
-	for n in 400:
+	for n in runs:
 		var p := {}
 		for row in r.rows:
 			if not r.met(p, row):
@@ -53,22 +52,80 @@ func playable(game: String) -> void:
 			if ch.unicode_at(0) > 32 and not font.has_char(ch.unicode_at(0)):
 				missing[ch] = file
 	check(missing.is_empty(), "%s글꼴에 없는 글자 없음 %s" % [game, missing])
-	for dir in ["art", "layers"]:
+	for dir in ["art", "layers"].filter(func(d): return DirAccess.dir_exists_absolute("res://" + game + d)):
 		for file in DirAccess.get_files_at("res://" + game + dir):
 			if not file.ends_with(".import"):
 				check(r.at.has(file.get_basename()), "그림 이름이 id와 같음: %s%s/%s" % [game, dir, file])
 	# 배경마다 따로 그린 그림은 그 카드가 나올 수 있는 배경 전부에 있어야 한다
-	var root := "res://%slayers" % game
-	for place in DirAccess.get_directories_at(root):
+	var layers := "res://%slayers" % game
+	for place in DirAccess.get_directories_at(layers) if DirAccess.dir_exists_absolute(layers) else PackedStringArray():
 		check(r.at.has(place) and r.at[place].row.get("background", false), "그림 폴더 이름이 배경 id와 같음: " + place)
-		for file in DirAccess.get_files_at(root + "/" + place):
+		for file in DirAccess.get_files_at(layers + "/" + place):
 			var id := file.trim_suffix(".import").get_basename()
 			check(r.at.has(id), "그림 이름이 id와 같음: %s/%s" % [place, file])
 			if file.ends_with(".import") or not r.at.has(id):
 				continue
 			for b in r.at.values():
 				if b.row.get("background", false) and (b.row.chapter == r.at[id].row.chapter or r.at[id].stay and b.row.chapter > r.at[id].row.chapter):
-					check(FileAccess.file_exists("%s/%s/%s" % [root, b.id, file]), "배경마다 그림이 있음: %s/%s" % [b.id, file])
+					check(FileAccess.file_exists("%s/%s/%s" % [layers, b.id, file]), "배경마다 그림이 있음: %s/%s" % [b.id, file])
+
+## 스노볼: 조합 하나를 일으키는 재료들. 집이 있어야 2장 재료를 고를 수 있어서 마을부터 놓는다
+func recipe(r: Combos, name: String) -> Array:
+	var out := ["village"]
+	for n in r.combos[name].needs if r.combos.has(name) else [name]:
+		var id: String = r.id_of.get(n, n)
+		for need in recipe(r, n) if r.combos.has(n) else recipe(r, r.at[id].req[0]) + [id] if r.at[id].has("req") else [id]:
+			if need not in out:
+				out.append(need)
+	return out
+
+func snowglobe() -> void:
+	var r := Combos.new()
+	var globe: Globe = load("res://snow/globe.gd").new()
+	globe._ready()  # 화면 없이도 딸린 노드를 갖추게
+	var words := FileAccess.get_file_as_string("res://snow/scenario/combos.txt").get_slice("\n[", 0)
+	var seen := {}
+	r.game.points = {"빈 공간": 99, "동심": 99}
+	for c in r.combos.values():
+		var p := pick(r, recipe(r, c.name))
+		var fired: Dictionary = r.play(p).fired
+		seen.merge(p)
+		if not fired.has(c.name) or p.size() != recipe(r, c.name).size():
+			check(false, "조합이 일어남: %s %s" % [c.name, fired.keys()])
+		for s in globe._specs(r, p, fired).values():
+			for pic in [[s.pic]] + s.over:
+				if not FileAccess.file_exists("res://snow/items/%s.webp.import" % pic[0]):
+					check(false, "조합 그림이 있음: %s %s" % [c.name, pic[0]])
+		for act in c.acts:
+			if not words.contains(act[0]):
+				check(false, "조합표 머리말에 적힌 연출: %s %s" % [c.name, act[0]])
+	for c in r.at.values():
+		if c.has("req"):
+			seen.merge(pick(r, recipe(r, c.req[0]) + [c.id]))
+			check(seen.has(c.id), "숨은 카드를 고를 수 있음: " + c.id)
+		if not c.row.has("ending"):
+			for dir in ["items", "thumbs"]:
+				if not FileAccess.file_exists("res://snow/%s/%s.webp.import" % [dir, c.id]):
+					check(false, "재료 그림이 있음: %s/%s" % [dir, c.id])
+	globe.free()
+	var font: Font = load("res://snow/theme.tres").default_font
+	for file in DirAccess.get_files_at("res://snow"):
+		var code := FileAccess.get_file_as_string("res://snow/" + file) if file.get_extension() in ["gd", "tscn"] else ""
+		for ch in RegEx.create_from_string("(?m)(^|\\s)#.*").sub(code, "", true):  # 주석은 화면에 안 나온다
+			if ch.unicode_at(0) > 32 and not font.has_char(ch.unicode_at(0)):
+				check(false, "글꼴에 없는 글자: %s '%s'" % [file, ch])
+	r.game.points = {"빈 공간": 9, "동심": 9}
+	check(r.points(pick(r, ["village", "snowfield", "hat"])) == {"빈 공간": 4, "동심": 11}, "조합이 점수를 줌")
+	check(r.points(pick(r, ["village", "snowfield", "hat", "fireplace"])) == {"빈 공간": 4, "동심": 9}, "조합의 결과가 다시 조합됨")
+	check(r.change(pick(r, ["village", "snowfield", "hat", "fireplace"]), "fireplace", -1).picks == pick(r, ["village", "snowfield", "hat"]), "빼면 조합 전으로 돌아감")
+	check(r.play(pick(r, ["castle", "crow", "snowfield", "butterfly"])).fired.keys() == ["까마귀가 지키는 성"], "지킴이 이별을 한 번 막음")
+	check(r.points(pick(r, ["village", "snowfield", "rockinghorse", "sleigh"])) == r.points(pick(r, ["village", "sleigh", "snowfield", "rockinghorse"])), "공짜는 먼저 골라 두었어도 돌려받음")
+	var wish := pick(r, ["village", "candlestick", "cake"])
+	check(r.points(r.change(wish, "bed", 1).picks) == r.points(wish), "소원 다음 재료는 공짜")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(wish, "", false))
+	check(r.restore(kept).keys() == wish.keys(), "저장해도 고른 순서가 남음")
+	r = Combos.new()
+	playable("snow/", r, 60, seen)
 
 func _init() -> void:
 	var r := R.new("res://test_scenario")
@@ -126,6 +183,7 @@ func _init() -> void:
 		check(p.size() == full.size(), "결말에 닿음: " + path[-1])
 	playable("")
 	playable("fog/")
+	snowglobe()
 	Card.sets = ["monet/", ""]
 	check(Card.picture("layers", "keep").resource_path.begins_with("res://monet/"), "모네 세트를 씀")
 	Card.sets = ["없는 세트/", ""]
