@@ -48,7 +48,7 @@ layout_mode = 2
 theme_override_constants/separation = 32
 
 [node name="Side" type="VBoxContainer" parent="Page/Margin/Split"]
-custom_minimum_size = Vector2(210, 0)
+custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 theme_override_constants/separation = 14
 
@@ -57,6 +57,13 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.973, 0.941, 0.824, 1)
 theme_override_font_sizes/font_size = 40
+
+[node name="Picture" type="ColorRect" parent="Page/Margin/Split/Side"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(0, 191)
+layout_mode = 2
+color = Color(0.945, 0.933, 0.91, 1)
 
 [node name="TabScroll" type="ScrollContainer" parent="Page/Margin/Split/Side"]
 layout_mode = 2

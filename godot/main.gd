@@ -7,6 +7,7 @@ var rules := Rules.new()
 var picks := {}
 var current := 0
 var cards: Array[Card] = []
+var layers := {}  # id → 그림판에 얹는 겹
 
 
 func _ready() -> void:
@@ -26,6 +27,15 @@ func _ready() -> void:
 		tab.toggle_mode = true
 		tab.pressed.connect(open_row.bind(i))
 		%Tabs.add_child(tab)
+	for id in rules.at:  # 시나리오 순서대로 쌓인다. z가 크면 더 앞
+		var layer := TextureRect.new()
+		layer.set_anchors_preset(PRESET_FULL_RECT)
+		layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		layer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		layer.z_index = rules.at[id].row.get("z", 0)
+		layer.modulate.a = 0
+		%Picture.add_child(layer)
+		layers[id] = layer
 	%Copy.pressed.connect(func():
 		DisplayServer.clipboard_set(summary())
 		%Say.text = "고른 결과를 복사했습니다")
@@ -84,6 +94,17 @@ func refresh(animate: bool) -> void:
 	for card in cards:
 		var n: int = picks.get(card.choice.id, 0)
 		card.show_state(n, n == 0 and rules.change(picks, card.choice.id, 1).has("error"), animate)
+	for id in layers:
+		var layer: TextureRect = layers[id]
+		var to := 1.0 if picks.has(id) else 0.0
+		if to and not layer.texture:  # 수백 장을 한꺼번에 올리지 않게, 처음 고를 때 읽는다
+			layer.texture = Card.picture("layers", id)
+			if not layer.texture and rules.at[id].row.get("background", false):
+				layer.texture = Card.picture("art", id)
+		if not animate:
+			layer.modulate.a = to
+		elif layer.modulate.a != to:
+			create_tween().tween_property(layer, "modulate:a", to, 0.4)
 	var left := rules.points(picks)
 	%Points.text = "   ".join(left.keys().map(func(p): return "%s %d" % [p, left[p]]))
 

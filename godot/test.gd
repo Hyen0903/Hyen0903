@@ -39,4 +39,8 @@ func _init() -> void:
 	check(broken("[row]\ntitle=\"줄\"\n[a]\nreq=[\"typo\"]\ncost={\"물김\": 1}\n").size() == 2, "id와 점수 오타를 알려줌")
 	check(broken("[row]\ntitle=\"줄\"\n[a]\ntext=\"1\"\n[a]\ntext=\"2\"\n").size() == 1, "겹친 id를 알려줌")
 	check(broken("[row]\ntitle=\"줄\n").size() == 1, "문법 오류를 알려줌")
+	for dir in ["art", "layers"]:
+		for file in DirAccess.get_files_at("res://" + dir):
+			if not file.ends_with(".import"):
+				check(r.at.has(file.get_basename()), "그림 이름이 id와 같음: %s/%s" % [dir, file])
 	quit(1 if failed else 0)

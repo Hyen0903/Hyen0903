@@ -7,6 +7,15 @@ var choice: Dictionary
 var coats: Array[TextureProgressBar] = []
 
 
+## dir 폴더에서 id와 이름이 같은 그림. 없으면 null
+static func picture(dir: String, id: String) -> Texture2D:
+	for ext in ["webp", "png", "jpg"]:
+		var path := "res://%s/%s.%s" % [dir, id, ext]
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
+
+
 func setup(c: Dictionary, rules: Rules, color: int) -> void:
 	choice = c
 	for i in c.get("max", 1):
@@ -18,13 +27,8 @@ func setup(c: Dictionary, rules: Rules, color: int) -> void:
 		add_child(coat)
 		move_child(coat, i)
 		coats.append(coat)
-	var art := "res://art/%s.webp" % c.id
-	for ext in ["webp", "png", "jpg"]:
-		if ResourceLoader.exists("res://art/%s.%s" % [c.id, ext]):
-			art = "res://art/%s.%s" % [c.id, ext]
-	%Art.visible = ResourceLoader.exists(art)
-	if %Art.visible:
-		%Art.texture = load(art)
+	%Art.texture = picture("art", c.id)
+	%Art.visible = %Art.texture != null
 	%Title.text = c.title
 	%Text.text = c.text
 	var tags := []

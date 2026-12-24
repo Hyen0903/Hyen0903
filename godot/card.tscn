@@ -17,7 +17,7 @@ corner_radius_bottom_left = 5
 [sub_resource type="StyleBoxEmpty" id="none"]
 
 [node name="Card" type="PanelContainer"]
-custom_minimum_size = Vector2(300, 0)
+custom_minimum_size = Vector2(262, 0)
 theme_override_styles/panel = SubResource("paper")
 script = ExtResource("1")
 
