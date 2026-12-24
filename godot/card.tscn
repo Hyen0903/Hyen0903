@@ -18,6 +18,7 @@ corner_radius_bottom_left = 5
 
 [node name="Card" type="PanelContainer"]
 custom_minimum_size = Vector2(262, 0)
+mouse_filter = 1
 theme_override_styles/panel = SubResource("paper")
 script = ExtResource("1")
 
@@ -68,6 +69,7 @@ mouse_filter = 2
 [node name="Hit" type="Button" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 1
 theme_override_styles/normal = SubResource("none")
 theme_override_styles/hover = SubResource("none")
 theme_override_styles/pressed = SubResource("none")

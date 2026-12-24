@@ -40,8 +40,32 @@ func _ready() -> void:
 		DisplayServer.clipboard_set(summary())
 		%Say.text = "고른 결과를 복사했습니다")
 	%Reset.pressed.connect(%Confirm.popup_centered)
-	%Confirm.confirmed.connect(func(): apply({}, "처음부터 다시"))
+	%Confirm.confirmed.connect(func():
+		apply({}, "처음부터 다시")
+		open_row(0))
+	%Back.pressed.connect(func():
+		%End.hide()
+		%Picture.reparent(%Side)
+		%Side.move_child(%Picture, 1))
+	get_window().size_changed.connect(arrange)
+	arrange()
 	open_row(0)
+
+
+## 창이 세로로 길면(폰) 그림판을 위로 올리고 글씨를 키운다
+func arrange() -> void:
+	var tall := get_window().size.x < get_window().size.y
+	get_window().content_scale_size = Vector2i(620, 720) if tall else Vector2i(1280, 720)
+	%Split.vertical = tall
+	%EndSplit.vertical = tall
+	%EndFrame.size_flags_stretch_ratio = 0.5 if tall else 1.6
+	%Picture.custom_minimum_size.y = 317 if tall else 191
+	%Points.size_flags_horizontal = SIZE_EXPAND_FILL if tall else SIZE_FILL
+	%TabScroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if tall else ScrollContainer.SCROLL_MODE_AUTO
+	for tab in %Tabs.get_children():
+		tab.custom_minimum_size.x = 0 if tall else 330
+	%Say.reparent(%Rows if tall else %Box)
+	(%Say.get_parent() as Node).move_child(%Say, 0 if tall else 1)
 
 
 func open_row(i: int) -> void:
@@ -65,6 +89,19 @@ func open_row(i: int) -> void:
 		cards.append(card)
 	%Scroll.scroll_vertical = 0
 	refresh(false)
+	show_ending()
+
+
+## 결말 줄에서 고른 것이 있으면 그림을 크게 옮겨 보여준다
+func show_ending() -> void:
+	if not rules.rows[current].has("ending") or %End.visible:
+		return
+	for c in rules.rows[current].choices:
+		if picks.has(c.id):
+			%EndText.text = c.get("after", c.text)
+			%Picture.reparent(%EndFrame)
+			%End.show()
+			%Back.grab_focus()
 
 
 func _on_changed(id: String, delta: int) -> void:
@@ -73,6 +110,7 @@ func _on_changed(id: String, delta: int) -> void:
 		%Say.text = r.error
 	else:
 		apply(r.picks, "같이 빠짐: " + ", ".join(r.dropped) if r.dropped else "")
+		show_ending()
 
 
 func apply(next: Dictionary, message: String) -> void:
@@ -87,13 +125,20 @@ func apply(next: Dictionary, message: String) -> void:
 
 
 func refresh(animate: bool) -> void:
+	var opened: Array[String] = []
 	for i in rules.rows.size():
 		var tab: Button = %Tabs.get_child(i)
-		tab.visible = rules.met(picks, rules.rows[i])
+		var open := rules.met(picks, rules.rows[i])
+		if animate and open and not tab.visible:
+			opened.append(tab.text)
+		tab.visible = open
 		tab.set_pressed_no_signal(i == current)
+	if opened:
+		%Say.text += "  새로 열림: " + ", ".join(opened)
 	for card in cards:
 		var n: int = picks.get(card.choice.id, 0)
 		card.show_state(n, n == 0 and rules.change(picks, card.choice.id, 1).has("error"), animate)
+		card.visible = n > 0 or not card.choice.has("secret") or rules.met(picks, card.choice)
 	for id in layers:
 		var layer: TextureRect = layers[id]
 		var to := 1.0 if picks.has(id) else 0.0
