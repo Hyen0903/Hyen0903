@@ -8,6 +8,7 @@ var picks := {}
 var current := 0
 var cards: Array[Card] = []
 var layers := {}  # id → 그림판에 얹는 겹
+var yes: Callable  # 확인 창에서 누르면 할 일
 
 
 func _ready() -> void:
@@ -22,7 +23,7 @@ func _ready() -> void:
 	%Say.text = ""
 	for i in rules.rows.size():
 		var tab := Button.new()
-		tab.text = rules.rows[i].title
+		tab.text = rules.rows[i].get("intro", rules.rows[i].title).get_slice("\n", 0)  # 첫 줄은 장 제목
 		tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tab.toggle_mode = true
 		tab.pressed.connect(open_row.bind(i))
@@ -32,24 +33,24 @@ func _ready() -> void:
 		layer.set_anchors_preset(PRESET_FULL_RECT)
 		layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		layer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		layer.z_index = rules.at[id].row.get("z", 0)
+		layer.z_index = rules.at[id].z
 		layer.modulate.a = 0
 		%Picture.add_child(layer)
 		layers[id] = layer
 	%Copy.pressed.connect(func():
 		DisplayServer.clipboard_set(summary())
 		%Say.text = "고른 결과를 복사했습니다")
-	%Reset.pressed.connect(%Confirm.popup_centered)
-	%Confirm.confirmed.connect(func():
+	%Reset.pressed.connect(ask.bind("고른 것을 전부 지울까요?", "전부 지우기", func():
 		apply({}, "처음부터 다시")
-		open_row(0))
-	%Back.pressed.connect(func():
-		%End.hide()
-		%Picture.reparent(%Side)
-		%Side.move_child(%Picture, 1))
+		open_row(0)))
+	%Confirm.confirmed.connect(func(): yes.call())
+	%Back.pressed.connect(close_ending)
+	%Next.pressed.connect(func():
+		close_ending()
+		open_row(current + 1))
 	get_window().size_changed.connect(arrange)
 	arrange()
-	open_row(0)
+	open_row(maxi(0, rules.rows.rfind_custom(func(r): return r.choices.any(func(c): return picks.has(c.id)))))  # 하던 데서 이어서
 
 
 ## 창이 세로로 길면(폰) 그림판을 위로 올리고 글씨를 키운다
@@ -76,8 +77,8 @@ func open_row(i: int) -> void:
 	if row.has("max"):
 		limit = "하나만 고릅니다." if row.max == 1 else "%d개까지 고릅니다." % row.max
 	%RowText.text = "%s %s" % [row.get("text", ""), limit]
-	if i == 0 and rules.game.has("intro"):
-		%RowText.text = rules.game.intro + "\n\n" + %RowText.text
+	if row.has("intro"):
+		%RowText.text = row.intro + "\n\n" + %RowText.text
 	for card in cards:
 		card.queue_free()
 	cards.clear()
@@ -101,13 +102,31 @@ func show_ending() -> void:
 			%EndText.text = c.get("after", c.text)
 			%Picture.reparent(%EndFrame)
 			%End.show()
-			%Back.grab_focus()
+			%Next.visible = current + 1 < rules.rows.size()
+			(%Next if %Next.visible else %Back).grab_focus()
+
+
+func close_ending() -> void:
+	%End.hide()
+	%Picture.reparent(%Side)
+	%Side.move_child(%Picture, 1)
+
+
+func ask(text: String, ok: String, todo: Callable) -> void:
+	yes = todo
+	%Confirm.dialog_text = text
+	%Confirm.ok_button_text = ok
+	%Confirm.popup_centered()
 
 
 func _on_changed(id: String, delta: int) -> void:
 	var r := rules.change(picks, id, delta)
 	if r.has("error"):
 		%Say.text = r.error
+	elif r.dropped.size() > 3:  # 앞 장을 바꾸면 뒤 장이 통째로 빠질 수 있다
+		ask("뒤에서 고른 %d개가 같이 빠집니다. 바꿀까요?" % r.dropped.size(), "바꾸기", func():
+			apply(r.picks, "%d개가 같이 빠짐" % r.dropped.size())
+			show_ending())
 	else:
 		apply(r.picks, "같이 빠짐: " + ", ".join(r.dropped) if r.dropped else "")
 		show_ending()
@@ -126,9 +145,11 @@ func apply(next: Dictionary, message: String) -> void:
 
 func refresh(animate: bool) -> void:
 	var opened: Array[String] = []
+	var chapter: int = rules.rows[current].chapter
 	for i in rules.rows.size():
 		var tab: Button = %Tabs.get_child(i)
-		var open := rules.met(picks, rules.rows[i])
+		var row := rules.rows[i]
+		var open: bool = rules.met(picks, row) and (row.chapter == chapter or row.has("intro"))
 		if animate and open and not tab.visible:
 			opened.append(tab.text)
 		tab.visible = open
@@ -141,10 +162,11 @@ func refresh(animate: bool) -> void:
 		card.visible = n > 0 or not card.choice.has("secret") or rules.met(picks, card.choice)
 	for id in layers:
 		var layer: TextureRect = layers[id]
-		var to := 1.0 if picks.has(id) else 0.0
+		var c: Dictionary = rules.at[id]
+		var to := 1.0 if picks.has(id) and (c.row.chapter == chapter or c.stay and c.row.chapter < chapter) else 0.0
 		if to and not layer.texture:  # 수백 장을 한꺼번에 올리지 않게, 처음 고를 때 읽는다
 			layer.texture = Card.picture("layers", id)
-			if not layer.texture and rules.at[id].row.get("background", false):
+			if not layer.texture and c.row.get("background", false):
 				layer.texture = Card.picture("art", id)
 		if not animate:
 			layer.modulate.a = to

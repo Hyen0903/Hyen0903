@@ -47,3 +47,17 @@ def forest(moon=True):
     r = 78; yy, xx = np.mgrid[:200, :200] - 100; d = np.hypot(xx, yy) + noise(6, 200, 200) * 1.3
     p = np.dstack([paper(200, 200) * .98, np.clip((r - d) / 1.5, 0, 1)]); k = ink(336318, (.35, .55, .55, .8), 200, 200); k[..., 3] *= p[..., 3] * .35
     c = put(c, p, 540, 40, shadow=.9); return over(c, put(blank(), k, 540, 40))
+
+# 2, 3장: 남의 그림. (작품, 위, 아래, 왼쪽 여백, 오른쪽 여백, 밝게, 금색으로 남길 정도)
+ROOMS = {'wave': (45434, .05, .888, 0, 0, 1, .12), 'harvest': (435809, .2, .97, 0, 0, 1.05, .8), 'vanitas': (435904, .08, .92, 0, 0, 1.75, .75),
+    'shore': (437133, .05, .905, 130, 50, 1.15, .75), 'show': (437654, .008, .85, 0, 0, 1.6, .9), 'cards': (435868, .015, .72, 0, 0, 1.05, .7)}
+def day(n):  # 원래 색 그대로
+    i, y0, y1, left, right, k, _ = ROOMS[n]; w = W - left - right; a = src(i, (.012, y0, .988, y1), w); a = a[:H] if a.shape[0] >= H else src(i, (.012, y0, .988, y1), w, H)
+    return np.clip(np.pad(a, ((0, 0), (left, right), (0, 0)), 'symmetric') * k, 0, 1)
+def room_at_night(n):
+    a = day(n)
+    if n == 'wave':  # 종이색 하늘만 어둡게
+        _, l = cv2.connectedComponents(cv2.erode((cv2.GaussianBlur(lum(a), (0, 0), 1.5) > .74).astype(np.uint8), np.ones((5, 5)))); sky = np.isin(l, [l[150, 1000], l[60, 250]]) & (l > 0)
+        a = a * (1 - soft(cv2.dilate(sky.astype(np.uint8), np.ones((9, 9))), 2)[..., None] * np.linspace(.62, .35, H)[:, None, None])
+    return night(a, ROOMS[n][-1])
+wave, harvest, vanitas, shore, show, cards = (lambda n=n: room_at_night(n) for n in ROOMS)

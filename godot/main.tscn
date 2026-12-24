@@ -194,6 +194,11 @@ size_flags_vertical = 6
 theme_override_colors/font_color = Color(0.973, 0.941, 0.824, 1)
 autowrap_mode = 3
 
+[node name="Next" type="Button" parent="End/EndSplit/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "다음 장으로"
+
 [node name="Back" type="Button" parent="End/EndSplit/Box"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -201,7 +206,5 @@ text = "그림으로 돌아가기"
 
 [node name="Confirm" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
-title = "처음부터"
-ok_button_text = "전부 지우기"
+title = "확인"
 cancel_button_text = "취소"
-dialog_text = "고른 것을 전부 지울까요?"

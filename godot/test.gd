@@ -51,11 +51,52 @@ func _init() -> void:
 		["forest", "count", "tree", "run", "keep", "root"],
 		["attic", "letters", "talk", "keep", "reply"],
 		["harbor", "lighthouse", "talk", "paint", "finish"],
+		["harvest", "nap", "pose", "untitled", "hang"],
+		["wave", "oar", "pose", "untitled", "swap"],
+		["wave", "foam", "gilt", "shield", "scenery", "auction"],
+		["vanitas", "quill", "solvent", "xray", "duck", "selfportrait", "two"],
+		["harvest", "farpath", "pose", "masterpiece", "exit"],
+		["wave", "fuji", "torch", "dazzle", "untitled", "night"],
+		["vanitas", "glass", "chart", "askwhy", "selfportrait", "truth"],
+		["shore", "chair", "why", "hush", "rest", "tomorrow"],
+		["show", "horn", "showhand", "tea", "give", "walkout"],
+		["cards", "seat", "sit", "honest", "take", "switch"],
+		["show", "dots", "why", "hush", "rest", "recoat"],
+		["shore", "flags", "sit", "honest", "give", "handover"],
+		["cards", "bluff", "sit", "tea", "lend", "blank"],
+		["shore", "sails", "why", "hush", "give", "group"],
+		["cards", "seat", "showhand", "meaning", "both", "portrait"],
 	]:
+		var full: Array = path
+		if r.at[path[0]].row.chapter > 1:
+			full = ["harbor", "boat", "critic", "run", "keep", "still", "w_still"] + path
+		if r.at[path[0]].row.chapter > 2:
+			full = full.slice(0, 7) + ["harvest", "nap", "chart", "pose", "untitled", "hang", "d_hang"] + path
 		var p := {}
-		for id in path:
+		for id in full:
 			p = r.change(p, id, 1).get("picks", {})
-		check(p.size() == path.size(), "결말에 닿음: " + path[-1])
+		check(p.size() == full.size(), "결말에 닿음: " + path[-1])
+	# 아무렇게나 골라도 막다른 길 없이 끝까지 가고, 못 고르는 카드가 없다
+	var seen := {}
+	var stuck := {}
+	seed(1)
+	for n in 400:
+		var p := {}
+		for row in r.rows:
+			if not r.met(p, row):
+				continue
+			var ways: Array = row.choices.duplicate()
+			ways.shuffle()
+			ways.sort_custom(func(a, b): return not seen.has(a.id) and seen.has(b.id))
+			for c in ways:
+				var got: Dictionary = r.change(p, c.id, 1)
+				if got.has("picks") and not got.dropped and not (row.get("max", 0) == 1 and row.choices.any(func(o): return p.has(o.id))):
+					p = got.picks
+					seen[c.id] = true
+		if not r.rows[-1].choices.any(func(c): return p.has(c.id)):
+			stuck[p.keys()[-1]] = true
+	check(stuck.is_empty(), "막다른 길 없음 %s" % [stuck.keys()])
+	check(seen.size() == r.at.size(), "못 고르는 카드 없음 %s" % [r.at.keys().filter(func(k): return not seen.has(k))])
 	var font: Font = load("res://ui/theme.tres").default_font
 	var missing := {}
 	for file in DirAccess.get_files_at("res://scenario"):

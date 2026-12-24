@@ -47,6 +47,7 @@ func _add_row(cfg: ConfigFile, file: String, raw: String) -> void:
 		errors.append("%s: [row]에 title이 없음" % file)
 		return
 	row.choices = []
+	row.chapter = (rows[-1].chapter if rows else 0) + (1 if row.has("intro") else 0)  # intro가 있는 줄부터 새 장
 	rows.append(row)
 	for id in cfg.get_sections():
 		if id == "row":
@@ -55,7 +56,7 @@ func _add_row(cfg: ConfigFile, file: String, raw: String) -> void:
 		if at.has(id) or raw.count("\n[%s]" % id) > 1:
 			errors.append("%s: id가 겹침 '%s'" % [file, id])
 		var choice := _section(cfg, id)
-		choice.merge({"id": id, "title": id, "text": ""})
+		choice.merge({"id": id, "title": id, "text": "", "z": row.get("z", 0), "stay": row.get("stay", false)})
 		choice.row = row
 		row.choices.append(choice)
 		at[id] = choice
