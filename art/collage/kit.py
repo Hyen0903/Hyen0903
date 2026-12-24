@@ -20,6 +20,15 @@ def night(a, keep=.75, gain=1.0):  # 낮 그림을 군청 밤으로, 노란 데�
     warm = np.clip((np.minimum(a[..., 0], a[..., 1]) - a[..., 2] - .05) * 3.2, 0, 1)[..., None] * keep
     return np.clip(blue * (1 - warm) + gold * warm + (a - l[..., None]) * .35, 0, 1).astype(np.float32)
 
+M1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]], np.float32)
+M2 = np.array([[.2104542553, .7936177850, -.0040720468], [1.9779984951, -2.4285922050, .4505937099], [.0259040371, .7827717662, -.8086757660]], np.float32)
+def pigment(a, dim=0.0):  # 화면 색을 물감 색으로(OKLab). 고흐 원화의 파랑은 채도 .03~.06, 색상 233~281도였다. dim: 밤에 뜨는 흰색을 누르는 정도(금색은 그대로)
+    v = a[..., :3]; v = np.where(v <= .04045, v / 12.92, ((np.maximum(v, 0) + .055) / 1.055) ** 2.4); L, x, y = np.moveaxis(np.cbrt(v @ M1.T) @ M2.T, -1, 0)
+    C, h = np.hypot(x, y), np.degrees(np.arctan2(y, x)) % 360; blue, gold = (np.clip((1 - np.abs(h - c) / r) * 2.5, 0, 1) for c, r in ((268, 60), (80, 45)))
+    h = h - blue * (h - 260) * .7 + gold * (82 - h) * .55; k = .095 - blue * .045; C = np.where(C > k, k + (C - k) * (.5 + blue * .04), C)
+    L = np.where(L > .6, .6 + (L - .6) * (1 - dim * (1 - gold * np.clip(C / .08, 0, 1))), L); t = np.radians(h); v = np.maximum(((np.stack([L, C * np.cos(t), C * np.sin(t)], -1) @ np.linalg.inv(M2).T) ** 3) @ np.linalg.inv(M1).T, 0)
+    r = a.copy(); r[..., :3] = np.clip(np.where(v <= .0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - .055), 0, 1); return r.astype(np.float32)
+
 lit = lambda a, k=1.0: np.clip(a * np.array([.80, .85, 1.0], np.float32) * k + np.array([0, .01, .04], np.float32), 0, 1)
 
 def pencil(a, dark=.62):  # 같은 그림의 연필 밑그림

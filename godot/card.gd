@@ -50,7 +50,7 @@ func show_state(count: int, locked: bool, animate: bool) -> void:
 			create_tween().tween_property(coats[i], "value", to, 0.4).set_trans(Tween.TRANS_SINE)
 		else:
 			coats[i].value = to
-	self_modulate = Color("c4c6d4") if locked else Color.WHITE
+	self_modulate = Color("c1c4c6") if locked else Color.WHITE
 	%Art.modulate = Color(0.6, 0.6, 0.7) if locked else Color.WHITE
 	%Minus.visible = coats.size() > 1 and count > 0
 	%Minus.text = "- %d겹" % count

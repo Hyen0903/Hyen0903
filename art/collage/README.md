@@ -17,6 +17,8 @@ python layers.py ../../godot cat     # 하나만
 
 2장과 3장은 배경이 명화 한 점(`bg.py`의 `ROOMS`)이고, 건드린 데만 원래 낮 색으로 깨어납니다(`layers.py`의 `spot`). 가져간 데는 `gone=True`로 연필선만 남깁니다.
 
+모든 그림은 마지막에 `kit.py`의 `pigment`를 지납니다. 파랑과 노랑의 색상과 채도를 고흐 원화 쪽으로 당기고, 밤에 혼자 뜨는 흰색을 누릅니다. 색감이 마음에 안 들면 여기 숫자만 바꾸면 전부 같이 바뀝니다.
+
 다락방 배경의 빈 방(`room.webp`)은 `bg.py`의 `room()`을 `../strokes.py`로 다시 그린 것입니다.
 
 작품 제목과 작가: `https://www.metmuseum.org/art/collection/search/<번호>`

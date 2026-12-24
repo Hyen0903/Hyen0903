@@ -19,27 +19,27 @@ const paint = (() => {
     }
     g.putImageData(img, 0, 0);
   }
-  function ground(g, w, h, cx, cy, lit = '#2447c4') {
+  function ground(g, w, h, cx, cy, lit = '#2d549f') {
     const r = g.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(w, h) * .56);
-    r.addColorStop(0, lit); r.addColorStop(.38, '#1a2f9e'); r.addColorStop(.7, '#101a66'); r.addColorStop(1, '#050822');
+    r.addColorStop(0, lit); r.addColorStop(.38, '#1b3d80'); r.addColorStop(.7, '#0c2354'); r.addColorStop(1, '#020921');
     g.fillStyle = r; g.fillRect(0, 0, w, h);
     for (let n = 70; n > 0; n--) { // 물감이 뭉친 큰 얼룩
-      const x = rnd(0, w), y = rnd(0, h), s = rnd(60, 220), b = g.createRadialGradient(x, y, 0, x, y, s), c = pick(['#0a0f3e', '#2a4fd0', '#3a2a90', '#0d1a70']);
+      const x = rnd(0, w), y = rnd(0, h), s = rnd(60, 220), b = g.createRadialGradient(x, y, 0, x, y, s), c = pick(['#051436', '#335caa', '#263c7a', '#0b255b']);
       b.addColorStop(0, c + '40'); b.addColorStop(1, c + '00'); g.fillStyle = b; g.fillRect(x - s, y - s, s * 2, s * 2);
     }
     for (let n = w * h / 170; n > 0; n--) {
       const x = rnd(0, w), y = rnd(-40, h), l = rnd(14, 110);
-      line(g, [[x, y], [x + rnd(-5, 5), y + l]], pick(['#0b1145', '#1b36a6', '#2f59d6', '#101c66', '#080c30', '#3b2f9c']), rnd(1, 9), rnd(.03, .15));
+      line(g, [[x, y], [x + rnd(-5, 5), y + l]], pick(['#06173c', '#204387', '#3b64b0', '#0d2555', '#040f2c', '#294182']), rnd(1, 9), rnd(.03, .15));
     }
   }
   function spiral(g, x, y, r) {
     const pts = [], dir = pick([-1, 1]), a0 = rnd(0, 6.3);
     for (let t = 0; t <= 1; t += .008) pts.push([x + Math.cos(a0 + t * 17 * dir) * r * t, y + Math.sin(a0 + t * 17 * dir) * r * t]);
-    line(g, pts.map(([a, b]) => [a - r * .035, b - r * .035]), '#6f97ff', r * .05, .22);
-    line(g, pts, '#05082c', r * .075, .42);
+    line(g, pts.map(([a, b]) => [a - r * .035, b - r * .035]), '#779de1', r * .05, .22);
+    line(g, pts, '#020b28', r * .075, .42);
   }
   function square(g, x, y, s) {
-    const c = pick(['#46c3dc', '#3f8ff0', '#2f62d8', '#7d6be0']);
+    const c = pick(['#61bfdd', '#638fd2', '#416ab4', '#637dc6']);
     for (let n = 0; n < 5; n++) {
       g.globalAlpha = rnd(.08, .26); g.strokeStyle = c; g.lineWidth = s * rnd(.1, .22);
       g.strokeRect(x + rnd(-2, 2), y + rnd(-2, 2), s, s * rnd(.94, 1.1));
@@ -158,19 +158,20 @@ const paint = (() => {
     ground() {
       seed = 23;
       const w = 900, h = 1400, g = sheet(w, h);
-      ground(g, w, h, 450, 620, '#1a339c');
+      ground(g, w, h, 450, 620, '#1e3f7f');
       for (let n = 0; n < 15; n++) spiral(g, rnd(0, w), n * 95 + rnd(0, 60), rnd(34, 84));
       for (let n = 0; n < 24; n++) square(g, rnd(0, w), rnd(0, h), rnd(18, 54));
-      for (let n = 0; n < 9; n++) { g.save(); ribbon(g, pick([-10, w * .3, w * .6]), rnd(0, h), rnd(-.5, .7), rnd(300, 620), rnd(8, 18), '#2f62d8'); g.restore(); }
-      g.fillStyle = '#0c1450'; g.globalAlpha = .38; g.fillRect(0, 0, w, h); g.globalAlpha = 1; // 위에 글씨가 올라간다
+      for (let n = 0; n < 9; n++) { g.save(); ribbon(g, pick([-10, w * .3, w * .6]), rnd(0, h), rnd(-.5, .7), rnd(300, 620), rnd(8, 18), '#416ab4'); g.restore(); }
+      g.fillStyle = '#081b44'; g.globalAlpha = .38; g.fillRect(0, 0, w, h); g.globalAlpha = 1; // 위에 글씨가 올라간다
       weave(g, w, h, 4);
       return g.canvas;
     },
-    'coat-1': () => coat('#f0c955', '#f9e08e', '#e0a53a'),
-    'coat-2': () => coat('#86c4ea', '#b5e0f4', '#5aa5e0'),
-    'coat-3': () => coat('#b7b0ea', '#d5d0f6', '#8f86dc'),
-    'coat-4': () => coat('#8fd3d6', '#bfeae6', '#5fb6c6'),
-    'coat-5': () => coat('#c3cbe6', '#e4e8f6', '#98a6d6'),
-    'coat-6': () => coat('#f2e6b4', '#fbf5d8', '#e4c25a'),
+    // 고흐 원화에서 뽑은 색: 밀밭, 붓꽃 배경, 벽돌색, 올리브, 회백, 마른 밀
+    'coat-1': () => coat('#dcbc58', '#ecd795', '#bd9430'),
+    'coat-2': () => coat('#9db3c2', '#c4d2d8', '#7391a9'),
+    'coat-3': () => coat('#d3a988', '#e8cdb2', '#b57f58'),
+    'coat-4': () => coat('#a7bba2', '#cbd7c2', '#7c9a83'),
+    'coat-5': () => coat('#c9c3b9', '#e1dcd6', '#a39a8c'),
+    'coat-6': () => coat('#ddd8b6', '#eeead2', '#bda967'),
   };
 })();

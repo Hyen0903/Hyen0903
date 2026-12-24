@@ -268,9 +268,9 @@ def finish():
 
 # 2, 3장. 배경은 밤의 명화이고, 건드린 데만 낮 색으로 깨어난다(day). 가져간 데는 연필선만 남는다(gone)
 def spot(n, box, gone=False):  # box: 가운데 x, y, 반지름 x, y
-    x, y, rx, ry = box; a = bg.day(n); yy, xx = np.mgrid[:H, :W]; d = 1 - np.hypot((xx - x) / rx, (yy - y) / ry); e = noise(16) * .11 + cv2.GaussianBlur(noise(1), (0, 0), sigmaX=11, sigmaY=3.2) * .62
-    m = np.clip((d + e) * min(rx, ry) / 5, 0, 1).astype(np.float32); c = blank(); c[..., :3] = (.02, .03, .1) if gone else (1, .86, .5); c[..., 3] = cv2.GaussianBlur(m, (0, 0), 14) * (.6 if gone else .35)
-    return over(c, np.dstack([pencil(a, .8) if gone else np.clip(a * 1.08, 0, 1), m]).astype(np.float32))
+    x, y, rx, ry = box; a = bg.day(n); yy, xx = np.mgrid[:H, :W]; d = 1 - np.hypot((xx - x) / rx, (yy - y) / ry); e = noise(26) * .10 + cv2.GaussianBlur(noise(1), (0, 0), sigmaX=16, sigmaY=2.2) * .9
+    m = np.clip((d + e) * 3.2, 0, 1).astype(np.float32); m = m * m * (3 - 2 * m); c = blank(); c[..., :3] = (.02, .03, .1) if gone else (1, .86, .5); c[..., 3] = cv2.GaussianBlur(m, (0, 0), 14) * (.6 if gone else .2)
+    return over(c, np.dstack([lit(pencil(a, .8), .84) if gone else np.clip(a * 1.08, 0, 1), m]).astype(np.float32))
 def spots(n, *boxes, gone=False):
     c = blank()
     for b in boxes: c = over(c, spot(n, b, gone))
@@ -487,13 +487,13 @@ def portrait():
 
 BGS = ['harbor', 'attic', 'forest', *bg.ROOMS]
 def bgs(n):
-    kit.rng = bg.rng = np.random.default_rng(3); save(getattr(bg, n)(), f'out/{n}.png')
+    kit.rng = bg.rng = np.random.default_rng(3); save(pigment(getattr(bg, n)(), .3), f'out/{n}.png')
 def make(n):
-    kit.rng = globals()['rng'] = np.random.default_rng(sum(map(ord, n))); c = L[n](); k = TONE.get(n, .5) * np.clip((.92 - lum(c)) / .15, 0, 1)[..., None]; c[..., :3] = c[..., :3] * (1 - k) + night(c[..., :3], .9) * k; a = c[..., 3:]; c = np.dstack([np.where(a > .003, c[..., :3], 0), a])
+    kit.rng = globals()['rng'] = np.random.default_rng(sum(map(ord, n))); c = L[n](); k = TONE.get(n, .5) * np.clip((.92 - lum(c)) / .15, 0, 1)[..., None]; c[..., :3] = c[..., :3] * (1 - k) + night(c[..., :3], .9) * k; c = pigment(c, .6 if TONE.get(n, 1) else .15); a = c[..., 3:]; c = np.dstack([np.where(a > .003, c[..., :3], 0), a])
     Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).save(f'{G}/layers/{n}.webp', quality=86, alpha_quality=90, method=4)
 if __name__ == '__main__':  # python layers.py <godot 폴더> [id ...]
     cv2.setNumThreads(1)
     with ProcessPoolExecutor(4) as x: list(x.map(make, sys.argv[2:] or L)); sys.argv[2:] or list(x.map(bgs, BGS))
     if not sys.argv[2:]:
         for n in BGS: Image.open(f'out/{n}.png').save(f'{G}/art/{n}.webp', quality=88, method=6)
-        c = grain(night(tex(*SKY, W, H, 1.2)), *WHEAT, .4); a = kitty(760); save(put(c, a, 260, H + 20 - a.shape[0], shadow=.7)[..., :3], f'{G}/art/cat.webp', 88)
+        c = grain(night(tex(*SKY, W, H, 1.2)), *WHEAT, .4); a = kitty(760); save(pigment(put(c, a, 260, H + 20 - a.shape[0], shadow=.7)[..., :3], .3), f'{G}/art/cat.webp', 88)
