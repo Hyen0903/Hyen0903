@@ -7,12 +7,16 @@ var choice: Dictionary
 var coats: Array[TextureProgressBar] = []
 
 
-## dir 폴더에서 id와 이름이 같은 그림. 없으면 null
+static var look := ""  # 그림 세트의 폴더. ""는 고흐, "monet/"는 모네
+
+
+## dir 폴더에서 id와 이름이 같은 그림. 지금 세트에 없으면 고흐 것, 그것도 없으면 null
 static func picture(dir: String, id: String) -> Texture2D:
-	for ext in ["webp", "png", "jpg"]:
-		var path := "res://%s/%s.%s" % [dir, id, ext]
-		if ResourceLoader.exists(path):
-			return load(path)
+	for base in [look, ""]:
+		for ext in ["webp", "png", "jpg"]:
+			var path := "res://%s%s/%s.%s" % [base, dir, id, ext]
+			if ResourceLoader.exists(path):
+				return load(path)
 	return null
 
 
@@ -20,7 +24,7 @@ func setup(c: Dictionary, rules: Rules, color: int) -> void:
 	choice = c
 	for i in c.get("max", 1):
 		var coat := TextureProgressBar.new()
-		coat.texture_progress = load("res://ui/coat-%d.webp" % ((color + i * 2) % 6 + 1))
+		coat.texture_progress = picture("ui", "coat-%d" % ((color + i * 2) % 6 + 1))
 		coat.nine_patch_stretch = true
 		coat.step = 0.1
 		coat.mouse_filter = MOUSE_FILTER_IGNORE

@@ -39,7 +39,7 @@ def attic():
     n = frame(n, 436533, (.03, .04, .97, .96), 205, 420, 250, -7, .4)
     return n
 def forest(moon=True):
-    n = night(src(436535, (.02, .13, .98, .13 + .96 * 3811 / 3016 * 9 / 16), W, H))[:, ::-1].copy(); c = n
+    n = night(src(437125, (.03, .16, .97, .76), W, H) if MONET else src(436535, (.02, .13, .98, .13 + .96 * 3811 / 3016 * 9 / 16), W, H))[:, ::-1].copy(); c = n
     t = ready('cypress'); t = np.dstack([night(t[..., :3], .5) * .75, t[..., 3]])
     t[..., 3] *= np.clip((t.shape[0] - np.arange(t.shape[0])[:, None] - 22 + noise(7, *t.shape[:2]) * 12) / 8, 0, 1)
     for x, y, w in ((330, 250, 120), (905, 250, 150), (500, 300, 90), (1050, 130, 235)): c = put(c, t if x % 4 else t[:, ::-1], x, y, size=w)
@@ -53,7 +53,11 @@ ROOMS = {'wave': (45434, .05, .888, 0, 0, 1, .12), 'harvest': (435809, .2, .97, 
     'shore': (437133, .05, .905, 130, 50, 1.15, .75), 'show': (437654, .008, .85, 0, 0, 1.6, .9), 'cards': (435868, .015, .72, 0, 0, 1.05, .7)}
 def day(n):  # 원래 색 그대로
     i, y0, y1, left, right, k, _ = ROOMS[n]; w = W - left - right; a = src(i, (.012, y0, .988, y1), w); a = a[:H] if a.shape[0] >= H else src(i, (.012, y0, .988, y1), w, H)
-    return np.clip(np.pad(a, ((0, 0), (left, right), (0, 0)), 'symmetric') * k, 0, 1)
+    if left: a = widen(widen(a, left)[:, ::-1], right)[:, ::-1]
+    return np.clip(a * k, 0, 1)
+def widen(a, w, hor=292, m=24):  # 왼쪽을 w만큼 넓힌다. 그냥 비추면 만화경이 되니 수평선 아래를 늘려 비추고 이음매를 섞는다
+    b = cv2.resize(a[:, m:m + int(w * .7)], (w + m, H))[:, ::-1]; b = np.vstack([b[:hor], cv2.resize(b[hor:hor + int((H - hor) / 1.3)], (w + m, H - hor))])
+    t = np.linspace(0, 1, m)[None, :, None]; return np.hstack([b[:, :w], b[:, w:] * (1 - t) + a[:, :m] * t, a[:, m:]]).astype(np.float32)
 def room_at_night(n):
     a = day(n)
     if n == 'wave':  # 종이색 하늘만 어둡게

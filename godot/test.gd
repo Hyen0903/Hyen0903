@@ -108,4 +108,8 @@ func _init() -> void:
 		for file in DirAccess.get_files_at("res://" + dir):
 			if not file.ends_with(".import"):
 				check(r.at.has(file.get_basename()), "그림 이름이 id와 같음: %s/%s" % [dir, file])
+	Card.look = "monet/"
+	check(Card.picture("layers", "keep").resource_path.begins_with("res://monet/"), "모네 세트를 씀")
+	Card.look = "없는 세트/"
+	check(Card.picture("layers", "keep").resource_path.begins_with("res://layers/"), "세트에 없는 그림은 고흐 것을 씀")
 	quit(1 if failed else 0)

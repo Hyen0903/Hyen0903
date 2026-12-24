@@ -2,6 +2,7 @@ extends Control
 ## 카드 고르기 화면. 왼쪽에서 줄을 고르고 오른쪽에서 카드를 고른다.
 
 const SAVE := "user://picks.json"
+const LOOK := "user://look.txt"
 
 var rules := Rules.new()
 var picks := {}
@@ -34,6 +35,7 @@ func _ready() -> void:
 		layer.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		layer.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		layer.z_index = rules.at[id].z
+		layer.mouse_filter = MOUSE_FILTER_IGNORE  # 아래 깔린 %Look이 눌리게
 		layer.modulate.a = 0
 		%Picture.add_child(layer)
 		layers[id] = layer
@@ -48,9 +50,11 @@ func _ready() -> void:
 	%Next.pressed.connect(func():
 		close_ending()
 		open_row(current + 1))
+	%Look.pressed.connect(func(): change_look("" if Card.look else "monet/"))
 	get_window().size_changed.connect(arrange)
 	arrange()
-	open_row(maxi(0, rules.rows.rfind_custom(func(r): return r.choices.any(func(c): return picks.has(c.id)))))  # 하던 데서 이어서
+	current = maxi(0, rules.rows.rfind_custom(func(r): return r.choices.any(func(c): return picks.has(c.id))))  # 하던 데서 이어서
+	change_look("monet/" if FileAccess.file_exists(LOOK) and FileAccess.get_file_as_string(LOOK) == "monet/" else "")
 
 
 ## 창이 세로로 길면(폰) 그림판을 위로 올리고 글씨를 키운다
@@ -67,6 +71,20 @@ func arrange() -> void:
 		tab.custom_minimum_size.x = 0 if tall else 330
 	%Say.reparent(%Rows if tall else %Box)
 	(%Say.get_parent() as Node).move_child(%Say, 0 if tall else 1)
+
+
+## 고흐와 모네를 바꾼다. 고른 것은 그대로고 그림만 갈아 끼운다
+func change_look(look: String) -> void:
+	if look != Card.look:
+		Card.look = look
+		var file := FileAccess.open(LOOK, FileAccess.WRITE)
+		if file:
+			file.store_string(look)
+	%Look.text = "고흐로 보기" if look else "모네로 보기"
+	%Ground.texture = Card.picture("ui", "ground")
+	for id in layers:
+		layers[id].texture = null
+	open_row(current)
 
 
 func open_row(i: int) -> void:

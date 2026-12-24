@@ -487,7 +487,7 @@ def portrait():
 
 BGS = ['harbor', 'attic', 'forest', *bg.ROOMS]
 def bgs(n):
-    kit.rng = bg.rng = np.random.default_rng(3); save(pigment(getattr(bg, n)(), .3), f'out/{n}.png')
+    kit.rng = bg.rng = np.random.default_rng(3); save(pigment(getattr(bg, n)(), .3, n), f'out/{n}.png')
 def make(n):
     kit.rng = globals()['rng'] = np.random.default_rng(sum(map(ord, n))); c = L[n](); k = TONE.get(n, .5) * np.clip((.92 - lum(c)) / .15, 0, 1)[..., None]; c[..., :3] = c[..., :3] * (1 - k) + night(c[..., :3], .9) * k; c = pigment(c, .6 if TONE.get(n, 1) else .15); a = c[..., 3:]; c = np.dstack([np.where(a > .003, c[..., :3], 0), a])
     Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).save(f'{G}/layers/{n}.webp', quality=86, alpha_quality=90, method=4)
@@ -496,4 +496,5 @@ if __name__ == '__main__':  # python layers.py <godot 폴더> [id ...]
     with ProcessPoolExecutor(4) as x: list(x.map(make, sys.argv[2:] or L)); sys.argv[2:] or list(x.map(bgs, BGS))
     if not sys.argv[2:]:
         for n in BGS: Image.open(f'out/{n}.png').save(f'{G}/art/{n}.webp', quality=88, method=6)
-        c = grain(night(tex(*SKY, W, H, 1.2)), *WHEAT, .4); a = kitty(760); save(pigment(put(c, a, 260, H + 20 - a.shape[0], shadow=.7)[..., :3], .3), f'{G}/art/cat.webp', 88)
+        c = grain(night(tex(*SKY, W, H, 1.2)), *WHEAT, .4); a = kitty(760); save(pigment(put(c, a, 260, H + 20 - a.shape[0], shadow=.7)[..., :3], .3, 'attic'), f'{G}/art/cat.webp', 88)
+        if MONET: import monet; monet.ui(G)

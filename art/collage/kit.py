@@ -1,13 +1,14 @@
 """그림 오리기 도구. 원화는 src/<메트로폴리탄 작품 번호>.jpg"""
-import cv2, numpy as np
+import cv2, os, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 Image.MAX_IMAGE_PIXELS = None
 W, H = 1280, 720
 rng = np.random.default_rng(3)
 PAPER = np.array([243, 239, 229], np.float32) / 255
 
+SWAP = {}
 def src(i, box, w, h=None):  # 작품의 상자(비율)를 w폭으로
-    a = Image.open(f'src/{i}.jpg').convert('RGB'); a = a.crop([int(v * d) for v, d in zip(box, a.size * 2)])
+    a = Image.open(f'src/{SWAP.get(i, i)}.jpg').convert('RGB'); a = a.crop([int(v * d) for v, d in zip(box, a.size * 2)])
     return np.asarray(a.resize((w, h or round(w * a.height / a.width)), Image.LANCZOS), np.float32) / 255
 
 lum = lambda a: a[..., :3] @ np.array([.299, .587, .114], np.float32)
@@ -22,7 +23,7 @@ def night(a, keep=.75, gain=1.0):  # 낮 그림을 군청 밤으로, 노란 데�
 
 M1 = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]], np.float32)
 M2 = np.array([[.2104542553, .7936177850, -.0040720468], [1.9779984951, -2.4285922050, .4505937099], [.0259040371, .7827717662, -.8086757660]], np.float32)
-def pigment(a, dim=0.0):  # 화면 색을 물감 색으로(OKLab). 고흐 원화의 파랑은 채도 .03~.06, 색상 233~281도였다. dim: 밤에 뜨는 흰색을 누르는 정도(금색은 그대로)
+def pigment(a, dim=0.0, n=None):  # 화면 색을 물감 색으로(OKLab). 고흐 원화의 파랑은 채도 .03~.06, 색상 233~281도였다. dim: 밤에 뜨는 흰색을 누르는 정도(금색은 그대로)
     v = a[..., :3]; v = np.where(v <= .04045, v / 12.92, ((np.maximum(v, 0) + .055) / 1.055) ** 2.4); L, x, y = np.moveaxis(np.cbrt(v @ M1.T) @ M2.T, -1, 0)
     C, h = np.hypot(x, y), np.degrees(np.arctan2(y, x)) % 360; blue, gold = (np.clip((1 - np.abs(h - c) / r) * 2.5, 0, 1) for c, r in ((268, 60), (80, 45)))
     h = h - blue * (h - 260) * .7 + gold * (82 - h) * .55; k = .095 - blue * .045; C = np.where(C > k, k + (C - k) * (.5 + blue * .04), C)
@@ -83,3 +84,5 @@ def poly(pts, s=1.0, w=W, h=H):
 def ink(i, box, w, h=None):  # 펜 그림에서 잉크만
     g = lum(src(i, box, w, h)); bg = np.percentile(g, 80); return np.dstack([np.zeros(g.shape + (3,), np.float32) + np.array([.07, .07, .2], np.float32), np.clip((bg - .06 - g) / .28, 0, 1)])
 def save(c, p, q=86): Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).save(p, quality=q, method=6)
+MONET = os.environ.get('STYLE') == 'monet'
+if MONET: from monet import night, pigment, SWAP
