@@ -165,9 +165,17 @@ func snowglobe() -> void:
 	check(band.voices() == {"오르골": 0.0, "피아노": 0.0}, "다 같이")
 	band.lead = "피아노"
 	check(band.voices() == {"오르골": -14.0, "피아노": 5.0}, "하나를 앞세움")
+	band.lead = ""
+	band.on = ["오르골", "종"]
+	band.indoors = true
+	check(band.voices() == {"오르골": 0.0, "종": -7.0}, "집 안에서는 종소리가 멀다")
+	check(is_equal_approx(band.chords.bars.size() * 3 * band.chords.beat, load("res://snow/music/musicbox.ogg").get_length()), "화음표와 곡의 길이가 같다")
+	band.clock = band.chords.beat * 3 * 57.5  # 한 바퀴 돌고 둘째 마디
+	band.pluck(0)
+	check(is_equal_approx(band.chime.pitch_scale, pow(2.0, (band.chords.bars[1][0] - 84) / 12.0)), "재료는 지금 마디의 화음으로 운다")
 	band.free()
 	for name in Band.PARTS:
-		check(load("res://snow/music/%s.ogg" % Band.PARTS[name]).loop and is_equal_approx(load("res://snow/music/%s.ogg" % Band.PARTS[name]).get_length(), load("res://snow/music/musicbox.ogg").get_length()), name + ": 길이가 같고 되풀이된다")
+		check(load("res://snow/music/%s.ogg" % Band.PARTS[name]).loop and absf(fposmod(load("res://snow/music/musicbox.ogg").get_length() / load("res://snow/music/%s.ogg" % Band.PARTS[name]).get_length() + 0.5, 1.0) - 0.5) < 0.0001, name + ": 오르골 길이와 나누어떨어지고 되풀이된다")
 	for c in r.combos.values() + r.at.values():
 		for act in c.get("acts", []).map(func(a): return Array(a)) + [["소리", c.get("tap", "").trim_prefix("소리:")]] + [["악기", c.get("plays", "오르골")]]:
 			if act[0] == "악기" and not Band.PARTS.has(act[1]) or act[0] == "소리" and (c.has("acts") or c.get("tap", "").begins_with("소리:")) and act[1] and not Band.PARTS.has(act[1]) and not Globe.SOUNDS.has(act[1]):

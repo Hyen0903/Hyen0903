@@ -30,6 +30,7 @@ var goal := 0.0  # aim이 끝나면 멈출 각도
 var turned := 0  # 끌던 쪽. 바뀌면 흔든 것이다
 var flipped := 0.0  # 마지막으로 끈 지
 var moved := 0  # 마지막으로 끈 프레임
+var was := 0.0  # 지난 프레임의 yaw
 var kinds: Array = ["눈"]  # 내릴 수 있는 것
 var kind := "눈":
 	set(v):
@@ -42,6 +43,7 @@ var hour := "그대로":
 		var was: Array = HOURS[hour]
 		hour = v
 		Piece.dusk = v in ["해질녘", "밤"]
+		band.hour = v
 		for p in pieces.values():  # 창문에 불을 켜거나 끈다
 			p.setup(p.spec)
 		if is_inside_tree():
@@ -335,6 +337,7 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 	if kind not in kinds:
 		kind = kinds[-1]
 	sounds = globals["소리"]
+	band.indoors = now == 2
 	if band.on != globals["악기"]:
 		band.on = globals["악기"]
 	snow.up = globals.has("거꾸로")
@@ -526,6 +529,7 @@ func shake(power: float) -> void:
 	if rest > 0:
 		return
 	rest = 1.5
+	band.jar()
 	for p in pieces.values():
 		p.shaken()
 	if sounds:
@@ -563,6 +567,10 @@ func _process(delta: float) -> void:
 		for v in [world, grain, paint] if Piece.look == 1 else [world]:
 			v.render_target_update_mode = SubViewport.UPDATE_ONCE
 	flipped += delta
+	band.wind = absf(yaw - was) / maxf(delta, 0.001)
+	if floorf(yaw / 0.35) != floorf(was / 0.35):  # 태엽 감기는 소리
+		band.crank.play()
+	was = yaw
 	if absf(whirl) > 0.02 and not dragged:
 		yaw += clampf(whirl, -9.0, 9.0) * delta
 		whirl *= exp(-2.4 * delta)

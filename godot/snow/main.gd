@@ -18,6 +18,7 @@ var moods := {
 	"때": [Globe.HOURS.keys(), "밤에는 불빛이 잘 보입니다."],
 	"등불": [Globe.LANTERNS.keys(), "끌어서 옮기면 그림자가 따라갑니다."],
 	"음악": [(["노래"] if Band.has_song() else []) + ["다 같이"] + Band.PARTS.keys(), "유리에 든 악기들이 한 곡을 나눠 맡습니다."],
+	"소리 크기": [Band.LEVELS.keys(), "유리를 돌리면 태엽이 감깁니다."],
 	"내리는 것": [Snowfall.KINDS.keys(), "빈 공간만큼 내립니다."],
 	"손장난": [TOOLS.keys(), "조합을 찾으면 열립니다."]}
 const TOOLS := {"김에 쓰기": "김", "색 바꾸기": "색칠", "답장 쓰기": "답장"}
@@ -190,6 +191,7 @@ func turn(group: String, name: String) -> void:
 			if name != "끔":
 				say("유리 안의 등불을 끌어서 옮겨 보세요.")
 		"음악": %Globe.band.lead = "" if name == "다 같이" else name
+		"소리 크기": %Globe.band.level = name
 		"내리는 것":
 			%Globe.kind = name
 			%Globe.jolt()
@@ -251,7 +253,7 @@ func show_way(group: String, name: String) -> void:
 
 
 func refresh_moods() -> void:
-	var now := {"때": %Globe.hour, "등불": %Globe.lantern, "음악": %Globe.band.lead if open("음악", %Globe.band.lead) else "다 같이", "내리는 것": %Globe.kind, "손장난": TOOLS.find_key(%Globe.tool)}
+	var now := {"때": %Globe.hour, "등불": %Globe.lantern, "음악": %Globe.band.lead if open("음악", %Globe.band.lead) else "다 같이", "소리 크기": %Globe.band.level, "내리는 것": %Globe.kind, "손장난": TOOLS.find_key(%Globe.tool)}
 	var got := {}
 	for group in knobs:
 		for name in knobs[group]:
@@ -359,6 +361,8 @@ func restore(data: Dictionary) -> void:
 		%Globe.yaw = fmod(data.yaw, TAU)
 	if data.get("lead") is String and (Band.PARTS.has(data.lead) or data.lead == "다 같이"):
 		%Globe.band.lead = "" if data.lead == "다 같이" else data.lead
+	if data.get("level") is String and Band.LEVELS.has(data.level):
+		%Globe.band.level = data.level
 	guided = data.get("guided") is bool and data.guided
 	%Mute.set_pressed_no_signal(data.get("mute") is bool and data.mute)
 	%Globe.band.hush(%Mute.button_pressed)
@@ -367,7 +371,7 @@ func restore(data: Dictionary) -> void:
 func save() -> void:
 	# 고른 순서가 곧 규칙이라 열쇠를 정렬하면 안 된다
 	var text := JSON.stringify({"box": rules.box, "picks": picks, "places": %Globe.places, "found": found.keys(), "read": read, "luck": rules.luck,
-		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "hour": %Globe.hour, "lantern": %Globe.lantern, "lamp": [%Globe.lamp.x, %Globe.lamp.y], "lampz": %Globe.lampz, "yaw": fmod(%Globe.yaw, TAU), "lead": %Globe.band.lead if %Globe.band.lead else "다 같이", "guided": guided, "mute": %Mute.button_pressed}, "", false)
+		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "hour": %Globe.hour, "lantern": %Globe.lantern, "lamp": [%Globe.lamp.x, %Globe.lamp.y], "lampz": %Globe.lampz, "yaw": fmod(%Globe.yaw, TAU), "lead": %Globe.band.lead if %Globe.band.lead else "다 같이", "guided": guided, "level": %Globe.band.level, "mute": %Mute.button_pressed}, "", false)
 	if OS.has_feature("web"):  # 웹에서는 파일이 1~2초 뒤에야 적힌다. 그 전에 창을 닫아도 남게 바로 적어 둔다
 		JavaScriptBridge.eval("try{localStorage.setItem('snow_picks',%s)}catch(e){}" % JSON.stringify(text))
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)
@@ -507,6 +511,7 @@ func apply(next: Dictionary, message := "") -> void:
 		%Globe.snow.stir(0.15)
 		if picks.size() > had:
 			%Globe.play("착")
+			%Globe.band.pluck(hash(picks.keys()[-1]))
 	save()
 
 
@@ -603,6 +608,8 @@ func _on_tapped(id: String) -> void:
 	%Globe.pieces[id].react(tap)
 	if tap.begins_with("소리:"):
 		%Globe.play(tap.substr(3))
+	else:
+		%Globe.band.pluck(hash(id))
 	say("%s. %s" % [c.title, c.text])
 
 
