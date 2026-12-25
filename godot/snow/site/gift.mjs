@@ -1,4 +1,5 @@
 // 한 사람에게만 줄 것을 잠근다: node gift.mjs <폴더> <나갈 파일> [열쇠]
+// 열쇠가 짧으면(숫자 네 자리 따위) 긴열쇠+짧은열쇠로 잠그고, 긴 쪽은 주소에 #gift-긴열쇠로 붙여 준다. 짧은 것만으로 잠그면 금방 뚫린다
 // 폴더에는 gift.html(끼워 넣을 조각)과 거기서 쓰는 그림과 글꼴, 있으면 song.mp3. 공개 저장소에는 잠근 파일만 올리고, 폴더와 열쇠는 올리지 않는다
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 const [, , dir, out, given] = process.argv, sub = crypto.subtle, abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

@@ -49,7 +49,7 @@ $GODOT_HEAD_INCLUDE
 		<p>미술관 그림에서 오려 낸 재료 130개로 유리를 채우는 쵸아입니다. 같이 넣으면 무슨 일이 생기는 짝이 114가지 있습니다.</p>
 		<form id="lock" hidden>
 			<label for="code">이 링크에는 따로 온 소포가 있습니다. 받은 열쇠를 넣어 주세요.</label>
-			<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX">
+			<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="열쇠">
 			<button>풀기</button>
 		</form>
 		<button id="open">유리 열기</button>
@@ -102,9 +102,10 @@ else {
 	}).catch(fail);
 }
 
-// 주소 끝이 #gift면 잠긴 소포(gift.bin)를 연다. gift.mjs가 잠근 것이고, 열쇠 없이는 아무도 못 읽는다
-if (location.hash === '#gift') {
-	const key = code => code.toUpperCase().replace(/[^A-Z0-9]/g, ''), box = fetch('gift.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status));
+// 주소 끝이 #gift면 잠긴 소포(gift.bin)를 연다. gift.mjs가 잠근 것이고, 열쇠 없이는 아무도 못 읽는다.
+// #gift-긴열쇠처럼 붙어 있으면 거기에 손으로 넣은 짧은 열쇠를 이어 쓴다. # 뒤는 서버로 가지 않는다
+if (/^#gift(-|$)/.test(location.hash)) {
+	const key = code => (location.hash.slice(5) + code).toUpperCase().replace(/[^A-Z0-9]/g, ''), box = fetch('gift.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status));
 	const unlock = async code => {
 		const all = new Uint8Array(await box), sub = crypto.subtle;
 		const base = await sub.importKey('raw', new TextEncoder().encode(key(code)), 'PBKDF2', false, ['deriveKey']);
