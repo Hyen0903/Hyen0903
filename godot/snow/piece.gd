@@ -21,6 +21,7 @@ var shadow := Sprite2D.new()
 var cast := Sprite2D.new()  # 바닥에 눕힌 그림자
 var glow := Sprite2D.new()
 var extra := Node2D.new()  # 얹은 그림, 빛살, 이름표
+var panes := Node2D.new()  # 밤 상자에서 불 켜진 창문
 var beam := Polygon2D.new()
 var t := randf() * 9.0
 var push := Vector2.ZERO  # 건드렸을 때 잠깐 움직이는 만큼
@@ -29,23 +30,46 @@ var swell := 1.0
 
 static var soft: Texture2D  # 그림자와 불빛에 쓰는 둥근 번짐
 static var moods := {}
+static var mids := {}  # 그림의 평균 밝기
+static var look := 1:  # 상자마다 다른 화풍. piece.gdshader에 이름이 있다
+	set(v):
+		look = v
+		RenderingServer.global_shader_parameter_set("look", v)
 
 
 static func pic(name: String) -> Texture2D:
 	return load("res://snow/items/%s.webp" % name)
 
 
-## 그림의 가로줄마다 평균색. [0]이 맨 위, [-1]이 맨 아래
+static func skin(role: int, name: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://snow/piece.gdshader")
+	dress(m, role, name)
+	return m
+
+
+static func dress(m: ShaderMaterial, role: int, name: String) -> void:
+	mood(name)
+	m.set_shader_parameter("role", role)
+	m.set_shader_parameter("mid", mids[name])
+
+
+## 그림의 가로줄마다 평균색. [0]이 맨 위, [-1]이 맨 아래. 투명한 데는 치지 않는다
 static func mood(name: String) -> Array:
 	if not moods.has(name):
 		var img := pic(name).get_image()
+		img.clear_mipmaps()
+		img.premultiply_alpha()
 		while mini(img.get_width(), img.get_height()) > 7:
 			img.shrink_x2()
 		moods[name] = range(img.get_height()).map(func(y):
-			var sum := Color(0, 0, 0)
+			var sum := Color(0, 0, 0, 0.001)
 			for x in img.get_width():
-				sum += img.get_pixel(x, y) / img.get_width()
+				sum += img.get_pixel(x, y)
 			return sum)
+		var all: Color = moods[name].reduce(func(a, b): return a + b)
+		mids[name] = all.get_luminance() / all.a
+		moods[name] = moods[name].map(func(c): return Color(c / c.a, 1.0))
 	return moods[name]
 
 
@@ -62,8 +86,7 @@ func _init() -> void:
 	shadow.texture = soft
 	shadow.modulate = Color(0.10, 0.10, 0.20, 0.5)
 	cast.skew = -0.9
-	art.material = ShaderMaterial.new()
-	art.material.shader = preload("res://snow/piece.gdshader")
+	art.material = skin(3, "empty1")
 	glow.texture = soft
 	glow.material = CanvasItemMaterial.new()
 	glow.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -71,41 +94,64 @@ func _init() -> void:
 	beam.polygon = [Vector2.ZERO, Vector2(S, -70), Vector2(S, 70), Vector2.ZERO, Vector2(-S, 50), Vector2(-S, -50)]
 	beam.polygons = [[0, 1, 2], [3, 4, 5]]
 	beam.color = Color(1, 0.9, 0.6, 0.34)
-	for n in [cast, shadow, art, extra, glow, beam]:
+	for n in [cast, shadow, art, panes, extra, glow, beam]:
 		add_child(n)
 
 
 func setup(new_spec: Dictionary) -> void:
 	spec = new_spec
 	art.texture = pic(spec.pic)
-	glow.modulate = Color(spec.fx["빛"][2] if spec.fx.has("빛") else "ffffff00")
+	glow.modulate = Color(spec.fx["빛"][2] if spec.fx.has("빛") else "ffffff00") * Color(1, 1, 1, 0.45 if look in [3, 6] else 1.0)
 	beam.visible = spec.fx.has("빛살")
-	shadow.visible = spec.zone in ["stand", "floor", "table"] and not spec.on
+	var standing: bool = spec.zone in ["stand", "floor", "table"] and not spec.on
+	shadow.visible = standing and look not in [2, 6]  # 종이는 셰이더가 제 그림자를 그린다
+	shadow.modulate.a = 0.22 if look == 3 else 0.5
 	art.modulate = spec.tint * (Color.from_hsv((hue - 1) / float(HUES - 1), 0.45, 1.0) if hue else Color.WHITE)
-	cast.visible = shadow.visible and spec.zone != "table"
+	cast.visible = standing and spec.zone != "table" and look not in [2, 3, 6]
 	cast.texture = art.texture
 	cast.modulate = Color(spec.mood.soil * 0.25, 0.34)
 	var mat: ShaderMaterial = art.material
+	dress(mat, {"back": 0, "far": 1, "ground": 2}.get(spec.zone, 3), spec.pic)
+	mat.set_shader_parameter("indoor", spec.chapter == 2)
+	mat.set_shader_parameter("snowy", spec.chapter == 1 and (spec.zone == "far" or standing))
+	for i in spec.tones.size():
+		mat.set_shader_parameter(["deep", "pale"][i], Color(spec.tones[i]))
 	for k in spec.mood:
 		mat.set_shader_parameter(k, spec.mood[k])
 	mat.set_shader_parameter("haze", HAZE.get(spec.zone, 0.0))
-	mat.set_shader_parameter("root", 0.55 if shadow.visible else 0.0)
+	mat.set_shader_parameter("root", 0.55 if standing else 0.0)
 	mat.set_shader_parameter("wave", 2 if spec.fx.has("소용돌이") else 1 if spec.fx.has("일렁") else 0)
-	var plain: ShaderMaterial = mat.duplicate()  # 얹은 그림은 땅에 안 닿는다
-	plain.set_shader_parameter("root", 0.0)
-	for n in extra.get_children():
+	for n in extra.get_children() + panes.get_children():
 		n.queue_free()
 	var dim := art.texture.get_size()
 	for o in spec.over + ([[spec.pic, 1.0, 1.35, 0.5]] if spec.fx.has("겹") else []):
 		var s := Sprite2D.new()
 		s.texture = pic(o[0])
-		s.material = plain
 		s.scale = Vector2.ONE * maxf(dim.x, dim.y) * o[1] / maxf(s.texture.get_width(), s.texture.get_height())
 		s.position = (Vector2(o[2], o[3]) - Vector2(0.5, 0.5)) * dim
 		if spec.fx.has("겹"):
 			s.scale.x *= -1
 			s.modulate.a = 0.75
+		s.material = mat.duplicate()
+		dress(s.material, 3, o[0])
+		s.material.set_shader_parameter("root", 0.0)  # 얹은 그림은 땅에 안 닿는다
+		s.material.set_shader_parameter("px", Vector2.ONE / (s.scale * box() / dim))
 		extra.add_child(s)
+	if look == 5 and spec.pic == id:
+		for i in range(0, spec.lit.size(), 2):
+			var pane := Polygon2D.new()
+			var w := dim.x * 0.0085
+			pane.polygon = [Vector2(-w, -w * 1.5), Vector2(w, -w * 1.5), Vector2(w, w * 1.5), Vector2(-w, w * 1.5)]
+			pane.color = Color("ffc65f")
+			pane.position = (Vector2(spec.lit[i], spec.lit[i + 1]) - Vector2(0.5, 0.5)) * dim
+			var halo := Sprite2D.new()
+			halo.texture = soft
+			halo.material = glow.material
+			halo.modulate = Color(1.0, 0.62, 0.22, 0.42)
+			halo.scale = Vector2.ONE * w * 16 / soft.get_width()
+			halo.position = pane.position
+			panes.add_child(halo)
+			panes.add_child(pane)
 	if spec.tag:
 		var l := Label.new()
 		l.text = spec.tag
@@ -164,6 +210,9 @@ func place() -> void:
 	art.scale = b / art.texture.get_size()
 	art.rotation = rot
 	art.position = off + Vector2(0, b.y * (0.5 - foot)).rotated(rot)
+	art.material.set_shader_parameter("px", Vector2(-1 if back else 1, 1) / art.scale)
+	panes.transform = art.transform
+	panes.scale.x *= -1 if back else 1
 	extra.position = art.position
 	extra.rotation = rot
 	extra.scale = art.scale

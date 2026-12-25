@@ -1,10 +1,13 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://snow/main.gd" id="1"]
 [ext_resource type="Theme" path="res://snow/theme.tres" id="2"]
-[ext_resource type="Texture2D" path="res://snow/ui/ground.webp" id="3"]
+[ext_resource type="Shader" path="res://snow/page.gdshader" id="3"]
 [ext_resource type="Script" path="res://snow/globe.gd" id="4"]
 [ext_resource type="Script" path="res://snow/scribble.gd" id="5"]
+
+[sub_resource type="ShaderMaterial" id="page"]
+shader = ExtResource("3")
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -14,14 +17,13 @@ anchor_bottom = 1.0
 theme = ExtResource("2")
 script = ExtResource("1")
 
-[node name="Ground" type="TextureRect" parent="."]
+[node name="Ground" type="ColorRect" parent="."]
+unique_name_in_owner = true
+material = SubResource("page")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-texture = ExtResource("3")
-expand_mode = 1
-stretch_mode = 6
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -113,7 +115,7 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Paper"
-custom_minimum_size = Vector2(0, 52)
+custom_minimum_size = Vector2(0, 82)
 vertical_alignment = 1
 autowrap_mode = 3
 
@@ -159,6 +161,18 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 text = "조합 수첩"
+custom_minimum_size = Vector2(0, 44)
+
+[node name="Days" type="Button" parent="Margin/Split/Tray/Foot"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "남은 엿새"
+custom_minimum_size = Vector2(0, 44)
+
+[node name="Box" type="Button" parent="Margin/Split/Tray/Foot"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "상자"
 custom_minimum_size = Vector2(0, 44)
 
 [node name="Letter" type="Button" parent="Margin/Split/Tray/Foot"]
@@ -273,6 +287,48 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "닫기"
 custom_minimum_size = Vector2(0, 44)
+
+[node name="Boxes" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 12
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.06, 0.09, 0.1, 0.9)
+
+[node name="Scroll" type="ScrollContainer" parent="Boxes"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = -16.0
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Boxes/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+alignment = 1
+theme_override_constants/separation = 18
+
+[node name="BoxText" type="Label" parent="Boxes/Scroll/List"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.945, 0.918, 0.851, 1)
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BoxList" type="HFlowContainer" parent="Boxes/Scroll/List"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+alignment = 1
 
 [node name="Confirm" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true

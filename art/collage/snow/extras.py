@@ -65,7 +65,6 @@ def make(root, item, load, save, thumb):
     # 받침대: 콜스가 그린 궤짝의 조각을 두른다
     h, w = wood.shape[:2]; p = wood[int(h * .42):int(h * .80), int(w * .16):int(w * .84)]; B = cv2.resize(p, (900, 190), interpolation=cv2.INTER_AREA); M = cv2.getPerspectiveTransform(np.float32([[0, 0], [900, 0], [900, 190], [0, 190]]), np.float32([[110, 30], [650, 30], [740, 176], [20, 176]])); b = cv2.warpPerspective(np.dstack([B, np.ones((190, 900), np.float32)]), M, (760, 210)); X = np.arange(760)[None, :, None]; b[..., :3] *= .62 + .55 * np.exp(-((X - 300) / 210.) ** 2); [cv2.ellipse(b, (380, yy0), (rx, ry), 0, 0, 180, (*col, 1), th, cv2.LINE_AA) for yy0, rx, ry, col, th in ((176, 360, 26, (.24, .15, .10), -1), (170, 360, 24, (.52, .36, .22), 5), (34, 272, 20, (.30, .19, .12), 12), (30, 272, 20, (.66, .48, .28), 4))]
     save(b, root / 'ui' / 'stand.webp', 88)
-    W, H = 1280, 1280; g = np.zeros((H, W, 3), np.float32) + (.125, .165, .185); yy, xx = np.mgrid[:H, :W]; g += np.exp(-(((xx - 420) / 520.) ** 2 + ((yy - 420) / 460.) ** 2))[..., None] * np.array([.11, .10, .075]); g = g.astype(np.float32); g = g * .62 + dabs(g, (30, 16, 8), .1, 9) * .38; save(g, root / 'ui' / 'ground.webp', 80)
     # 흔들면 내리는 것들. 한 장에 하나
     F = lambda: blank(48, 48); fall = {}
     c = F(); over(c, flat(48, 48, (1, 1, 1), disc(48, 48, 24, 24, 15, 9))); fall['눈'] = c

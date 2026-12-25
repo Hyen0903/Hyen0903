@@ -122,6 +122,15 @@ func snowglobe() -> void:
 		for ch in RegEx.create_from_string("(?m)(^|\\s)#.*").sub(code, "", true):  # 주석은 화면에 안 나온다
 			if ch.unicode_at(0) > 32 and not font.has_char(ch.unicode_at(0)):
 				check(false, "글꼴에 없는 글자: %s '%s'" % [file, ch])
+	check(r.boxes.size() == 6 and load("res://snow/main.gd").LOOKS.size() == 6 and range(1, 7).all(func(i): return FileAccess.file_exists("res://snow/ui/box-%d.webp.import" % i)), "상자 여섯 개에 화풍과 그림이 있음")
+	for c in r.at.values():
+		check(c.has("fate") != c.row.has("ending"), "운세가 있음: " + c.id)
+	var week := pick(r, ["moon", "snowfield", "village", "deer", "hat", "fir", "rose", "keep"])
+	check(r.days(week).map(func(d): return d.map(func(c): return c.id)) == [["moon", "rose"], ["snowfield"], ["village"], ["deer"], ["hat"], ["fir"]], "넣은 순서대로 하루씩, 일곱 번째는 다시 26일")
+	var paid: int = r.points(week)["빈 공간"]
+	r.box = 4
+	check(r.points(week)["빈 공간"] == paid + 1, "덤으로 받은 사슴은 공짜")
+	r.box = 0
 	r.game.points = {"빈 공간": 9, "동심": 9}
 	check(r.points(pick(r, ["village", "snowfield", "hat"])) == {"빈 공간": 4, "동심": 11}, "조합이 점수를 줌")
 	check(r.points(pick(r, ["village", "snowfield", "hat", "fireplace"])) == {"빈 공간": 4, "동심": 9}, "조합의 결과가 다시 조합됨")

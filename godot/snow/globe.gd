@@ -23,6 +23,10 @@ var globals := {}  # 유리 전체에 걸린 연출
 var pieces := {}  # id → Piece
 
 var world := SubViewport.new()
+var grain := SubViewport.new()  # 유화 상자의 붓이 눕는 방향
+var paint := SubViewport.new()  # 유화 상자가 한 붓으로 다시 그린 그림
+var dry := 0.0  # 다시 칠할 때까지
+var lagging := 0.0  # 요즘 한 장 그리는 데 걸리는 시간
 var pad := SubViewport.new()
 var fog := Scribble.new()
 var view := TextureRect.new()
@@ -45,6 +49,20 @@ var rest := 0.0  # 한 번 흔든 것으로 치는 동안
 
 func _ready() -> void:
 	world.size = Vector2i(int(S), int(S))
+	world.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # 셰이더가 흐린 그림을 읽는다
+	grain.size = Vector2i(180, 180)
+	grain.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	paint.size = world.size
+	paint.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	for v in [grain, paint]:
+		var canvas := TextureRect.new()
+		canvas.texture = world.get_texture()
+		canvas.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		canvas.size = v.size
+		canvas.material = ShaderMaterial.new()
+		canvas.material.shader = preload("res://snow/grain.gdshader") if v == grain else preload("res://snow/strokes.gdshader")
+		v.add_child(canvas)
+	paint.get_child(0).material.set_shader_parameter("grain", grain.get_texture())
 	pad.size = Vector2i(512, 512)
 	pad.transparent_bg = true
 	fog.size = pad.size
@@ -56,25 +74,36 @@ func _ready() -> void:
 	table.position = Vector2(S / 2, S * 0.9)
 	table.z_index = 590
 	land.texture = Piece.pic("land")
-	land.centered = false
-	land.position.y = S * LINE
 	land.scale = Vector2.ONE * S / land.texture.get_width()
+	land.position = Vector2(S / 2, S * LINE + land.texture.get_height() * land.scale.y / 2)
 	land.z_index = Piece.DEPTH.ground
+	empty.material = Piece.skin(0, "empty1")
+	table.material = Piece.skin(3, "table")
+	land.material = Piece.skin(2, "land")
+	stand.material = Piece.skin(4, "table")
+	stand.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for n in [empty, table, land]:
+		n.material.set_shader_parameter("px", Vector2.ONE / n.scale)
 		world.add_child(n)
 	view.add_child(snow)  # 붓질을 거치면 눈송이가 뭉개져서 유리 위에 따로 그린다
 	stand.texture = preload("res://snow/ui/stand.webp")
 	glass.shader = preload("res://snow/glass.gdshader")
 	view.material = glass
-	view.texture = world.get_texture()
 	glass.set_shader_parameter("ink", pad.get_texture())
 	glass.set_shader_parameter("tint", Color.WHITE)  # 한 번 넣어 두어야 트윈할 수 있다
 	glass.set_shader_parameter("smear", 0.0)
 	for n in [stand, view]:
 		n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		n.mouse_filter = MOUSE_FILTER_IGNORE
-	for n in [world, pad, stand, view, speaker]:
+	for n in [world, grain, paint, pad, stand, view, speaker]:
 		add_child(n)
+
+
+## 상자를 고르면 유리도 갈아입는다
+func dress(look: int) -> void:
+	Piece.look = look
+	view.texture = (paint if look == 1 else world).get_texture()
+	snow.look = look
 
 
 ## 보이는 유리의 자리. 아래에는 받침대가 들어간다
@@ -96,7 +125,7 @@ func _specs(rules: Combos, picks: Dictionary, fired: Dictionary) -> Dictionary:
 		var c: Dictionary = rules.at[id]
 		var zone: String = c.get("zone", c.row.get("zone", ""))
 		if zone:
-			specs[id] = {"pic": id, "zone": zone, "chapter": c.row.chapter, "on": [], "over": [], "fx": {}, "tint": Color.WHITE, "tag": "", "gone": false,
+			specs[id] = {"pic": id, "zone": zone, "chapter": c.row.chapter, "on": [], "over": [], "fx": {}, "lit": c.get("lit", []), "tones": c.get("tones", []), "tint": Color.WHITE, "tag": "", "gone": false,
 				"size": 1.0 if zone in ["back", "ground"] else c.get("size", c.row.get("size", 0.3)), "y": c.get("y", 0.0)}
 	for c in fired.values():
 		for n in c.gone:
@@ -150,12 +179,15 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 	var leaving := now == chapter
 	chapter = now
 	empty.texture = Piece.pic("empty%d" % now)
+	Piece.dress(empty.material, 0, "empty%d" % now)
+	empty.material.set_shader_parameter("indoor", now == 2)
+	table.material.set_shader_parameter("indoor", true)
 	table.visible = now == 2
 	land.visible = now != 2
 	# 3장에는 1장에서 꾸민 풍경이 저녁 빛으로 남는다
 	var want := all.keys().filter(func(id): return not all[id].gone and (all[id].chapter == now or now == 3 and all[id].chapter == 1 and all[id].zone in ["back", "sky", "ground", "far", "flat"]))
 	var moods := _mood(want, all)
-	land.modulate = (moods.near.soil.lerp(moods.near.air, 0.3) * 1.1).lerp(moods.near.light, 0.2)
+	land.modulate = (moods.near.soil.lerp(moods.near.air, 0.3) * 1.1).lerp(moods.near.light, 0.2) if Piece.look < 3 else Color.WHITE
 	for id in pieces.keys():
 		if id not in want:
 			var p: Piece = pieces[id]
@@ -198,9 +230,11 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 		kind = kinds[-1]
 	sounds = globals["소리"]
 	snow.up = globals.has("거꾸로")
-	glass.set_shader_parameter("brush", 3.2 if globals.has("붓질") else 1.1)
+	for m in [glass, paint.get_child(0).material]:
+		m.set_shader_parameter("brush", 1.6 if globals.has("붓질") else 1.0)
 	breathe()
-	create_tween().tween_property(glass, "shader_parameter/tint", Color(globals["빛깔"][1]) if globals.has("빛깔") else Color.WHITE, 0.8)
+	var tint := Color(globals["빛깔"][1]) if globals.has("빛깔") else Color.WHITE
+	create_tween().tween_property(glass, "shader_parameter/tint", tint.lerp(Color.WHITE, 0.6 if Piece.look == 5 else 0.0), 0.8)  # 밤은 이미 어둡다
 
 
 ## 배경 그림에서 공기 색과 땅 색과 빛을 뽑는다. 재료는 여기에 맞춰 물든다
@@ -287,6 +321,12 @@ func jolt() -> void:
 
 func _process(delta: float) -> void:
 	rest -= delta
+	dry -= delta
+	lagging = lerpf(lagging, delta, 0.1)
+	if dry < 0:  # 그리는 일이 무거워서 유리 안은 초당 30번, 유화는 20번만 그린다. 느린 기기에서는 더 뜸하게 그려서 눈과 흔들림을 살린다
+		dry = maxf(0.05 if Piece.look == 1 else 0.033, lagging * 4.0 if lagging > 0.03 else 0.0)
+		for v in [world, grain, paint] if Piece.look == 1 else [world]:
+			v.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not dragged or held:
 		speed += (-lag * 160.0 - speed * 9.0) * delta
 		lag += speed * delta

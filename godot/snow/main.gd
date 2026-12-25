@@ -4,6 +4,15 @@ extends Control
 const SAVE := "user://snow_picks.json"
 const COLORS := {"흔들기": "4f86a0", "빛": "b07a12", "움직임": "4b7f52", "합체": "8a5a9e", "이별": "a8453a", "열쇠": "9a6a2c", "단서": "56607a", "지킴": "2f7f7a"}
 
+## 상자마다 다른 책상과 단추 색. 순서는 game.cfg의 상자와 같다
+const LOOKS := [
+	{"page": "2b3638", "ink": "f1ead9", "dim": "c7ccc2", "gold": "f1cb75", "button": "344448"},
+	{"page": "1c2c47", "ink": "f1ead9", "dim": "c3ccd9", "gold": "f1cb75", "button": "2f4a78"},
+	{"page": "fbf8f1", "ink": "3a4252", "dim": "5d6675", "gold": "96601a", "button": "dbe3ea"},
+	{"page": "3a2a22", "ink": "f4e9d8", "dim": "d9c8b4", "gold": "f3c06a", "button": "5d4231"},
+	{"page": "0d1424", "ink": "e8ecf5", "dim": "aab6cf", "gold": "ffc65f", "button": "1e2e50"},
+	{"page": "f4e7cb", "ink": "20345a", "dim": "4a5468", "gold": "b93429", "button": "20345a", "letters": "f4e7cb"}]
+
 var rules := Combos.new()
 var picks := {}
 var fired := {}  # 지금 일어나 있는 조합
@@ -41,6 +50,8 @@ func _ready() -> void:
 	%Paint.toggled.connect(func(on): use("색칠" if on else "", "놓은 재료를 누르면 색이 바뀝니다."))
 	%Reply.pressed.connect(open_reply)
 	%Book.pressed.connect(open_book)
+	%Days.pressed.connect(func(): open_sheet("[font_size=32]남은 엿새[/font_size]\n%s\n%s" % [rules.game.days, days("\n[color=#8a5a2c]%d일[/color]")]))
+	%Box.pressed.connect(open_boxes)
 	%Letter.pressed.connect(func(): open_letter(rules.rows[row].chapter))
 	%Copy.pressed.connect(func():
 		DisplayServer.clipboard_set(summary())
@@ -55,7 +66,8 @@ func _ready() -> void:
 		%Globe.fog.lines = []
 		%Draw.lines = []
 		apply({})
-		open_row(0)))
+		row = 0
+		open_boxes()))
 	%Confirm.confirmed.connect(func(): yes.call())
 	%Close.pressed.connect(func():
 		%Sheet.hide()
@@ -76,13 +88,79 @@ func _ready() -> void:
 		b.custom_minimum_size.y = 48
 		b.pressed.connect(open_row.bind(rules.rows.find(ch)))
 		%Chapters.add_child(b)
+	for i in rules.boxes.size():
+		var b := _tile(rules.boxes[i], "res://snow/ui/box-%d.webp" % (i + 1), choose.bind(i + 1))
+		b.get_node("%Cost").text = "덤: " + rules.at[rules.boxes[i].gift].title
+		b.get_node("%Name").add_theme_font_size_override("font_size", 27)
+		b.get_node("%Text").text = whole(rules.boxes[i].text)
+		b.get_node("%Text").show()
+		b.get_node("%Thumb").custom_minimum_size.y = 172
+		b.custom_minimum_size = Vector2(186, 352)
+		%BoxList.add_child(b)
+	%BoxText.text = whole(rules.game.boxes)
 	get_window().size_changed.connect(arrange)
 	arrange()
-	open_row(maxi(0, rules.rows.rfind_custom(func(r): return r.choices.any(func(c): return picks.has(c.id)))))
+	row = maxi(0, rules.rows.rfind_custom(func(r): return r.choices.any(func(c): return picks.has(c.id))))
+	dress()
+	if rules.box:
+		open_row(row)
+	else:
+		open_boxes()
+
+
+func open_boxes() -> void:
+	for i in %BoxList.get_child_count():
+		%BoxList.get_child(i).set_pressed_no_signal(i + 1 == rules.box)
+	%Boxes.show()
+
+
+## 상자를 연다. 재료는 그대로 두고 화풍과 덤만 바뀐다
+func choose(n: int) -> void:
+	var was := rules.box
+	rules.box = n
+	var wrong := rules._problem(picks)
+	if wrong:  # 덤으로 받은 재료값을 이제 와서 못 낸다
+		rules.box = was
+		say("%s: 지금 유리에 든 것과 안 맞습니다. %s" % [rules.boxes[n - 1].title, wrong])
+	%Boxes.hide()
+	dress()
+	open_row(row)
+	save()
+
+
+func dress() -> void:
+	var look: Dictionary = LOOKS[maxi(rules.box, 1) - 1]
+	%Globe.dress(maxi(rules.box, 1))
+	%Ground.material.set_shader_parameter("page", Color(look.page))
+	theme.set_color("font_color", "Label", Color(look.ink))
+	%RowText.add_theme_color_override("font_color", Color(look.dim))
+	%Points.add_theme_color_override("font_color", Color(look.gold))
+	for state in ["", "hover_"]:
+		theme.set_color("font_color" if state == "" else "font_hover_color", "Button", Color(look.get("letters", look.ink)))
+	theme.get_stylebox("normal", "Button").bg_color = Color(look.button)
+	theme.get_stylebox("hover", "Button").bg_color = Color(look.button).lightened(0.12)
+	if rules.box:
+		%Box.text = rules.boxes[rules.box - 1].title
+
+
+## 남은 엿새를 글로. head는 날짜를 적는 틀
+func days(head: String) -> String:
+	var out := ""
+	var plan := rules.days(picks)
+	for i in 6:
+		out += head % (26 + i) + "\n" + ("\n".join(plan[i].map(func(c): return "%s: %s" % [c.title, c.fate])) if plan[i] else "아직 아무도 안 맡았습니다.") + "\n"
+	return out
+
+
+func _day(c: Dictionary, p: Dictionary) -> String:
+	var i := rules.days(p).find_custom(func(d): return d.has(c))
+	return "\n%d일: %s" % [26 + i, c.fate] if i >= 0 else ""
 
 
 ## 저장본은 못 믿는다. 모양이 이상한 것은 버린다
 func restore(data: Dictionary) -> void:
+	if data.get("box") is float:
+		rules.box = clampi(int(data.box), 0, rules.boxes.size())
 	if data.get("luck") is float:
 		rules.luck = int(data.luck)
 	picks = rules.restore(data.get("picks"))
@@ -107,7 +185,7 @@ func restore(data: Dictionary) -> void:
 
 func save() -> void:
 	# 고른 순서가 곧 규칙이라 열쇠를 정렬하면 안 된다
-	var text := JSON.stringify({"picks": picks, "places": %Globe.places, "found": found.keys(), "read": read, "luck": rules.luck,
+	var text := JSON.stringify({"box": rules.box, "picks": picks, "places": %Globe.places, "found": found.keys(), "read": read, "luck": rules.luck,
 		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "mute": %Mute.button_pressed}, "", false)
 	if OS.has_feature("web"):  # 웹에서는 파일이 1~2초 뒤에야 적힌다. 그 전에 창을 닫아도 남게 바로 적어 둔다
 		JavaScriptBridge.eval("try{localStorage.setItem('snow_picks',%s)}catch(e){}" % JSON.stringify(text))
@@ -122,6 +200,7 @@ func save() -> void:
 func arrange() -> void:
 	var win := get_window()
 	var tall := win.size.x < win.size.y
+	%Ground.material.set_shader_parameter("ratio", float(win.size.x) / win.size.y)
 	win.content_scale_size = Vector2i(620, 720) if tall else Vector2i(1280, 720)
 	%Split.vertical = tall
 	%Left.size_flags_stretch_ratio = 1.25 if tall else 0.92
@@ -179,7 +258,7 @@ func open_row(i: int) -> void:
 		t.queue_free()
 		%Tiles.remove_child(t)
 	for c in r.choices:
-		%Tiles.add_child(_tile(c))
+		%Tiles.add_child(_tile(c, "res://snow/thumbs/%s.webp" % c.id, toggle.bind(c.id)))
 	%Scroll.scroll_vertical = 0
 	refresh()
 	if r.chapter not in read:
@@ -188,12 +267,11 @@ func open_row(i: int) -> void:
 		save()
 
 
-func _tile(c: Dictionary) -> Button:
+func _tile(c: Dictionary, thumb: String, todo: Callable) -> Button:
 	var b: Button = preload("res://snow/tile.tscn").instantiate()
 	b.set_meta("c", c)
 	b.tooltip_text = c.text
 	b.get_node("%Name").text = c.title
-	var thumb := "res://snow/thumbs/%s.webp" % c.id
 	if ResourceLoader.exists(thumb):
 		b.get_node("%Thumb").texture = load(thumb)
 		if c.title.length() > 7:  # 긴 이름도 한 줄에
@@ -204,7 +282,7 @@ func _tile(c: Dictionary) -> Button:
 		b.get_node("%Text").text = whole(c.text)
 		b.get_node("%Text").show()
 		b.custom_minimum_size = Vector2(250, 126)
-	b.pressed.connect(toggle.bind(c.id))
+	b.pressed.connect(todo)
 	return b
 
 
@@ -219,7 +297,7 @@ func toggle(id: String) -> void:
 	else:
 		var c: Dictionary = rules.at[id]
 		var on: bool = r.picks.has(id)
-		apply(r.picks, "같이 빠짐: " + ", ".join(r.dropped) if r.dropped else c.text if on else c.title + ": 도로 상자에 넣었습니다.")
+		apply(r.picks, "같이 빠짐: " + ", ".join(r.dropped) if r.dropped else c.text + _day(c, r.picks) if on else c.title + ": 도로 상자에 넣었습니다.")
 		if on and c.row.has("ending"):
 			open_ending(c)
 
@@ -372,7 +450,7 @@ func open_reply() -> void:
 
 
 func open_ending(c: Dictionary) -> void:
-	open_sheet("[font_size=32]%s[/font_size]\n\n%s\n\n[color=#7a6a50]재료 %d개, 조합 %d개, %s[/color]" % [c.title, c.after, picks.size() - 1, fired.size(), %Points.text], false, true)
+	open_sheet("[font_size=32]%s[/font_size]\n\n%s\n\n[font_size=26]남은 엿새[/font_size]%s\n[color=#7a6a50]%s, 재료 %d개, 조합 %d개, %s[/color]" % [c.title, c.after, days("\n[color=#8a5a2c]%d일[/color]"), %Box.text, picks.size() - 1, fired.size(), %Points.text], false, true)
 	%Globe.jolt()
 	%Globe.fade(c.get("fade", 1.0))
 
@@ -394,11 +472,12 @@ func open_book() -> void:
 
 
 func summary() -> String:
-	var out := ["[%s]" % rules.game.title, %Points.text]
+	var out := ["[%s] %s" % [rules.game.title, %Box.text], %Points.text]
 	for r in rules.rows:
 		var got: Array = r.choices.filter(func(c): return picks.has(c.id))
 		if got:
 			out.append("\n[%s]\n%s" % [r.title, ", ".join(got.map(func(c): return c.title))])
 	if fired:
 		out.append("\n[조합 %d개]\n%s" % [fired.size(), ", ".join(fired.keys())])
+	out.append(days("\n[%d일]"))
 	return "\n".join(out)

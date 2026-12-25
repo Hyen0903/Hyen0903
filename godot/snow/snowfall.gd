@@ -10,6 +10,10 @@ var kind := "눈":
 		tex = load("res://snow/ui/fall-%s.webp" % KINDS[v])
 var tex: Texture2D = load("res://snow/ui/fall-snow.webp")
 var up := false  # 거꾸로
+var look := 1:
+	set(v):
+		look = v
+		modulate = {3: Color("fbf8f1"), 5: Color("c4d4f0"), 6: Color("f4e7cb")}.get(v, Color.WHITE)
 var amount := 0.0  # 0~1
 var flakes: Array[Dictionary] = []
 
@@ -51,4 +55,8 @@ func _draw() -> void:
 	for f in flakes:
 		if f.live:
 			draw_set_transform(f.at, f.r, Vector2.ONE * big * f.s / tex.get_width())
-			draw_texture(tex, -tex.get_size() / 2)
+			if look == 2 and kind == "눈":  # 펀치로 뚫은 종이 눈
+				draw_circle(Vector2(8, 14).rotated(-f.r), tex.get_width() * 0.5, Color(0.05, 0.07, 0.15, 0.35))
+				draw_circle(Vector2.ZERO, tex.get_width() * 0.5, Color("fbf6ea"))
+			else:
+				draw_texture(tex, -tex.get_size() / 2)

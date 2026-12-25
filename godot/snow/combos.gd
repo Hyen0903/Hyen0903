@@ -8,6 +8,8 @@ var combos := {}  # 이름 → {name, kind, needs, gone, gain, say, acts, part}
 var id_of := {}  # 재료 이름 → id
 var uses := {}  # 재료나 조합 이름 → 그것이 들어가는 조합들
 var luck := 0  # 판마다 다른 수. '공짜:아무거나'가 무엇인지 정한다
+var boxes: Array[Dictionary] = []  # 처음에 고르는 재료 상자. 몇 번째인지가 화풍 번호다
+var box := 0  # 고른 상자. 0은 아직
 
 
 func _init(dir := "res://snow/scenario") -> void:
@@ -33,6 +35,13 @@ func _init(dir := "res://snow/scenario") -> void:
 	super(dir)
 	for id in at:
 		id_of[at[id].title] = id
+	var cfg := ConfigFile.new()
+	cfg.load(dir.path_join("game.cfg"))
+	for name in cfg.get_sections():
+		if name != "game":
+			boxes.append(_section(cfg, name))
+			if not at.has(boxes[-1].get("gift")):
+				errors.append("game.cfg: %s의 덤(gift)에 없는 id" % name)
 	for n in uses:
 		if not id_of.has(n) and not combos.has(n):
 			errors.append("combos.txt: 없는 재료 '%s'" % n)
@@ -56,7 +65,7 @@ func _unmet(picks: Dictionary, thing: Dictionary) -> Array:
 func play(picks: Dictionary) -> Dictionary:
 	var here := {}
 	var fired := {}
-	var free := {}
+	var free := {boxes[box - 1].gift: true} if box else {}
 	var wish := false
 	var guard := 0
 	for id in picks:
@@ -83,6 +92,15 @@ func play(picks: Dictionary) -> Dictionary:
 						"소원": wish = true
 						"공짜": free[id_of[act[1]] if act[1] != "아무거나" else _gift(c.name)] = true
 	return {"fired": fired, "free": free}
+
+
+## 남은 엿새에 벌어질 일. 넣은 순서대로 26일부터 하루씩 맡고, 일곱 번째부터는 다시 26일에 붙는다
+func days(picks: Dictionary) -> Array:
+	var out := [[], [], [], [], [], []]
+	var told := picks.keys().filter(func(id): return at[id].has("fate"))
+	for i in told.size():
+		out[i % 6].append(at[told[i]])
+	return out
 
 
 func _gift(name: String) -> String:
