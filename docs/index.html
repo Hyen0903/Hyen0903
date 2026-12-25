@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빈 스노볼</title>
+<meta name="description" content="미술관 그림에서 오려 낸 재료 130개로 빈 유리를 채우는 인터랙티브 쵸아. 설치 없이 브라우저에서 바로 합니다.">
+<meta name="theme-color" content="#1c2c47">
+<meta property="og:type" content="website">
+<meta property="og:title" content="빈 스노볼">
+<meta property="og:description" content="미술관 그림에서 오려 낸 재료 130개로 빈 유리를 채우는 인터랙티브 쵸아">
+<meta property="og:image" content="https://hyen0903.github.io/Hyen0903/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+@font-face { font-family: Gaegu; src: url(gaegu.woff2) format("woff2"); font-display: swap }
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; background: #1c2c47 }
+#canvas { display: block; position: absolute; inset: 0; touch-action: none; outline: none }
+#cover { position: absolute; inset: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 24px; padding: 24px max(24px, calc(50vw - 560px)); font: 22px/1.5 Gaegu, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-spacing: -.15em; color: #2f3a3d;
+	background: radial-gradient(#ffffffb0 1.5px, #0000 2px) 0 0 / 97px 131px, radial-gradient(#ffffff80 1px, #0000 1.6px) 40px 60px / 61px 83px, #1c2c47 }
+#cover img { width: 100%; max-height: calc(100vh - 48px); object-fit: contain; display: block }
+.paper { position: relative; padding: 34px 30px 26px; transform: rotate(1deg); filter: drop-shadow(2px 5px 0 #0004) }
+.paper::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #f3ecdc; clip-path: polygon(0 1%, 45% 0, 100% 1.5%, 99% 55%, 100% 99%, 54% 98.5%, 1% 100%, .8% 45%) }
+.paper::after { content: ""; position: absolute; top: -13px; left: calc(50% - 48px); width: 96px; height: 27px; background: #f0cc73d9; transform: rotate(-4deg); clip-path: polygon(0 6%, 100% 0, 96% 40%, 100% 62%, 95% 100%, 2% 95%, 5% 60%, 0 40%) }
+h1 { font-size: clamp(44px, 7vw, 68px); line-height: 1; margin: 0 0 14px; word-break: keep-all }
+p { margin: 0 0 14px; word-break: keep-all }
+#open { font: inherit; font-size: 28px; width: 100%; min-height: 60px; border: 0; border-radius: 10px; background: #e0b353; color: #27323a; cursor: pointer }
+#open:hover { background: #eec469 }
+#open:focus-visible, a:focus-visible { outline: 3px solid #2f4a78; outline-offset: 3px }
+progress { width: 100%; height: 10px; margin: 12px 0 4px; accent-color: #2f4a78 }
+.small { font-size: 18px; margin: 6px 0 0; color: #55605f }
+.small a { color: #2f4a78 }
+@media (max-width: 760px) { #cover { grid-template-columns: minmax(0, 1fr); align-content: safe center; gap: 0; padding: 12px 18px 22px; font-size: 20px } #cover img { max-height: 40vh } .paper { margin-top: -6px; padding: 24px 22px 16px } h1 { margin-bottom: 8px } p { margin-bottom: 9px } }
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="-1"></canvas>
+<main id="cover">
+	<img src="cover.webp" width="1000" height="1130" alt="눈 내리는 마을과 산타, 전나무, 사슴, 토끼를 오려 붙인 스노볼">
+	<div class="paper">
+		<h1>빈 스노볼</h1>
+		<p>크리스마스 아침에 소포가 왔습니다. 안에는 빈 스노볼 하나, 재료 상자 하나, 편지 한 장.</p>
+		<p>미술관 그림에서 오려 낸 재료 130개로 유리를 채우는 쵸아입니다. 같이 넣으면 무슨 일이 생기는 짝이 114가지 있습니다.</p>
+		<button id="open">유리 열기</button>
+		<progress id="bar" max="1" value="0" aria-label="불러온 정도"></progress>
+		<p class="small" id="note" role="status">유리를 닦는 중입니다.</p>
+		<p class="small">소리가 납니다. 하던 것은 이 브라우저에만 저장됩니다. <a href="credits.html">그림, 글꼴, 소리의 출처</a></p>
+	</div>
+</main>
+<noscript>이 놀이는 자바스크립트를 켜야 열립니다.</noscript>
+<script>
+// 엔진(30MB)은 압축본을 받으면서 푼다. 서버가 이미 풀어서 주기도 하고, 압축본 없이 내보내기도 해서 첫머리를 보고 가린다
+const plainFetch = window.fetch;
+window.fetch = async (url, opt) => {
+	if (!String(url).endsWith('index.wasm')) return plainFetch(url, opt);
+	const got = await plainFetch(url + '.gz', opt);
+	if (!got.ok) return plainFetch(url, opt);
+	const reader = got.body.getReader(), first = (await reader.read()).value || new Uint8Array();
+	const body = new ReadableStream({
+		start(c) { c.enqueue(first) },
+		async pull(c) { const { done, value } = await reader.read(); done ? c.close() : c.enqueue(value) },
+	});
+	const gz = first[0] === 0x1f && first[1] === 0x8b, wasm = first[0] === 0 && first[1] === 0x61;
+	if (!gz && !wasm) { reader.cancel(); return plainFetch(url, opt) }  // 없는 파일에 첫 화면을 돌려주는 서버
+	return new Response(gz ? body.pipeThrough(new DecompressionStream('gzip')) : body, { headers: { 'Content-Type': 'application/wasm' } });
+};
+</script>
+<script src="index.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let wanted = false, ready = false;
+const engine = new Engine({ ...{"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":12200368,"index.wasm":30729556},"focusCanvas":true,"gdextensionLibs":[]}, onProgress(now, all) {
+	if (ready || !all) return;
+	$('bar').value = now / all;
+	$('note').textContent = `유리를 닦는 중입니다. ${Math.floor(now / all * 100)}%`;
+} });
+const fail = e => { console.error(e); $('bar').remove(); $('open').disabled = true; $('open').textContent = '못 열었습니다'; $('note').textContent = '새로고침해 보고, 그래도 안 되면 크롬, 사파리, 엣지의 최신판에서 열어 주세요. (' + (e.message || e) + ')' };
+const start = () => {
+	$('note').textContent = '유리를 여는 중입니다.';
+	// 한 박자 쉬어야 위 글이 그려진다. 여는 동안은 화면이 멈춘다
+	setTimeout(() => engine.start({ args: ['--main-pack', 'index.pck'] }).then(() => { $('cover').remove(); $('canvas').focus() }).catch(fail), 60);
+};
+$('open').onclick = () => { wanted = true; $('open').disabled = true; $('open').textContent = '잠시만요'; if (ready) start() };
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length || !window.DecompressionStream) fail(missing.join(', ') || 'DecompressionStream');
+else {
+	addEventListener('unhandledrejection', e => ready || fail(e.reason));  // 엔진은 못 받은 것을 여기로만 알린다
+	Promise.all([engine.init('index'), engine.preloadFile('index.pck', 'index.pck')]).then(() => {
+		ready = true; $('bar').value = 1; $('note').textContent = '다 닦았습니다.';
+		if (wanted) start();
+	}).catch(fail);
+}
+</script>
+</body>
+</html>
+
