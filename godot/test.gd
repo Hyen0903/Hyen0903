@@ -111,6 +111,11 @@ func snowglobe() -> void:
 	for c in r.at.values().filter(func(c): return c.get("zone", c.row.get("zone", "")) in ["back", "ground"]):  # 재료를 물들일 색이 나오나
 		var rows := Piece.mood(c.id)
 		check(rows.size() > 2 and rows[-1].get_luminance() > 0.02 and rows[-1].get_luminance() < 1.0, "%s: 배경색을 뽑는다" % c.id)
+	for c in r.at.values().filter(func(c): return c.get("zone", c.row.get("zone", "")) in ["far", "sky"]):  # 네모난 그림이면 하늘 위에 하늘이 겹친다
+		var img := Piece.pic(c.id).get_image()
+		var top := range(img.get_width()).filter(func(x): return img.get_pixel(x, img.get_height() / 20).a > 0.5).size()
+		check(top < img.get_width() * 0.5, "%s: 제 하늘을 지웠다" % c.id)
+	check(Piece.DEPTH.far + int(Globe.FAR.y * 150) < Piece.DEPTH.ground and Piece.DEPTH.sky + 144 < Piece.DEPTH.far + int(Globe.FAR.x * 150), "하늘, 먼 풍경, 땅 순으로 앞에 온다")
 	var font: Font = load("res://snow/theme.tres").default_font
 	for file in DirAccess.get_files_at("res://snow"):
 		var code := FileAccess.get_file_as_string("res://snow/" + file) if file.get_extension() in ["gd", "tscn"] else ""

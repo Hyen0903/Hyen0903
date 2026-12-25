@@ -3,9 +3,9 @@ class_name Piece extends Node2D
 ## spec = { pic, size, zone, name, on: [붙은 곳 id, 가로, 세로], over: [[그림, 크기, 가로, 세로]], fx: {연출: 인자들}, tint, tag }
 
 const S := 720.0  # 유리 안쪽 그림판의 한 변
-const FOOT := {"back": 0.5, "air": 0.5, "wall": 0.5, "hang": 0.0, "ground": 0.0}  # 그림의 어디가 자리에 닿나. 나머지는 바닥(1)
-const DEPTH := {"back": 0, "far": 100, "ground": 200, "air": 320, "wall": 330, "hang": 340, "flat": 350, "floor": 400, "stand": 400, "table": 600}
-const HAZE := {"far": 0.30, "air": 0.18, "ground": 0.06, "wall": 0.12, "hang": 0.10, "floor": 0.10, "stand": 0.10, "flat": 0.06, "table": 0.05}  # 자리마다 공기에 묻히는 정도
+const FOOT := {"back": 0.5, "sky": 0.5, "air": 0.5, "wall": 0.5, "hang": 0.0, "ground": 0.0}  # 그림의 어디가 자리에 닿나. 나머지는 바닥(1)
+const DEPTH := {"back": -100, "sky": 0, "far": 100, "ground": 215, "air": 320, "wall": 330, "hang": 340, "flat": 350, "floor": 400, "stand": 400, "table": 600}
+const HAZE := {"sky": 0.15, "air": 0.18, "ground": 0.06, "wall": 0.12, "hang": 0.10, "floor": 0.10, "stand": 0.10, "flat": 0.06, "table": 0.05}  # 자리마다 공기에 묻히는 정도
 const HUES := 7
 
 var id := ""
@@ -158,6 +158,8 @@ func place() -> void:
 		z_index = host.z_index + 1
 	else:
 		z_index = DEPTH[spec.zone] + int(at.y * 150)
+	if spec.zone == "far":  # 뒤에 선 것일수록 공기에 묻힌다
+		art.material.set_shader_parameter("haze", remap(at.y, 0.67, 0.74, 0.42, 0.16))
 	art.flip_h = back
 	art.scale = b / art.texture.get_size()
 	art.rotation = rot

@@ -41,5 +41,6 @@ python layers.py ../../godot cat     # 하나만
 
     python snow/sheet.py src 글꼴.ttf out          # 재료와 조합표 검사, 그림표 만들기 (없는 원화는 받아 옴)
     python snow/cut.py ../../godot/snow [id ...]   # 재료를 오려 items/와 thumbs/에 넣는다. id를 안 쓰면 전부
+    # 하늘과 먼 풍경은 snow/scenes.py가 층으로 나눈다: 하늘 그림은 하늘만, 먼 풍경은 제 하늘을 지우고 윤곽만
     python snow/cut.py ../../godot/snow extras     # 눈사람, 이글루, 빈 방, 받침대처럼 원화에 없는 것
     python snow/sounds.py ../../godot/snow/sounds  # 효과음 (ffmpeg 필요)
