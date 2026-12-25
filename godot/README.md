@@ -122,6 +122,8 @@ max=1
 
 때(아침, 해질녘, 밤)의 빛깔은 `snow/globe.gd`의 `HOURS`, 등불 빛깔은 `LANTERNS`에 있습니다.
 
+웹사이트로 내놓으려면 `bash snow/site/build.sh`를 돌립니다. `build/snow-site.zip`이 나오고, 그 안의 파일을 그대로 올리면 됩니다(itch.io는 zip째, GitHub Pages나 Cloudflare Pages는 풀어서). 여는 화면은 `snow/site/shell.html`, 출처 페이지는 `snow/site/credits.py`가 만듭니다. 재료를 더하면 출처도 다시 만드세요. 직접 넣은 노래(`song.*`)는 공개판에 들어가지 않습니다.
+
 상자 색을 고치려면 `snow/main.gd` 맨 위의 `LOOKS`를, 상자에 붙은 그림을 바꾸려면 `snow/ui/box-1.webp`부터 `box-6.webp`까지를 바꾸면 됩니다.
 
 재료 이름(`title`)을 바꾸면 `combos.txt`에서도 같이 바꿔야 합니다. 빠뜨리면 실행했을 때 화면에 어디가 틀렸는지 나옵니다.
