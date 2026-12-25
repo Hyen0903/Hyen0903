@@ -36,3 +36,11 @@ look={
 "type": "int",
 "value": 1
 }
+over={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+under={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}

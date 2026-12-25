@@ -124,7 +124,7 @@ func snowglobe() -> void:
 				check(false, "글꼴에 없는 글자: %s '%s'" % [file, ch])
 	var still := Piece.new()
 	root.add_child(still)
-	still.setup({"pic": "deer", "zone": "stand", "chapter": 1, "on": [], "over": [], "fx": {}, "lit": [], "tones": [], "tint": Color.WHITE, "tag": "", "size": 0.3, "mood": {"soil": Color.WHITE}})
+	still.setup({"pic": "deer", "zone": "stand", "chapter": 1, "on": [], "over": [], "fx": {}, "lit": [], "glow": [], "tones": [], "tint": Color.WHITE, "tag": "", "size": 0.3, "mood": {"soil": Color.WHITE}})
 	still._process(0.1)
 	Piece.stirred = false
 	still._process(0.1)
@@ -133,6 +133,40 @@ func snowglobe() -> void:
 	still._process(0.1)
 	check(Piece.stirred, "움직이면 다시 그림")
 	still.free()
+	var main: Control = load("res://snow/main.gd").new()  # 분위기 단추: 잠긴 것은 여는 법을 알려 줄 수 있어야 한다
+	main.rules = r
+	for group in ["음악", "내리는 것", "손장난"]:
+		for name in main.moods[group][0].slice(0 if group == "손장난" else 2 if group == "음악" else 1):
+			var way: Array = main.way(group, name)
+			check(way.size() > 0 and way.all(func(n): return r.id_of.has(n)), "%s %s: 여는 재료를 안다 %s" % [group, name, way])
+	check(r.game.guide.size() == 5, "하는 법이 다섯 장")
+	main.free()
+	for name in Band.PARTS:
+		check(load("res://snow/music/%s.ogg" % Band.PARTS[name]).loop and is_equal_approx(load("res://snow/music/%s.ogg" % Band.PARTS[name]).get_length(), load("res://snow/music/musicbox.ogg").get_length()), name + ": 길이가 같고 되풀이된다")
+	for c in r.combos.values() + r.at.values():
+		for act in c.get("acts", []).map(func(a): return Array(a)) + [["소리", c.get("tap", "").trim_prefix("소리:")]] + [["악기", c.get("plays", "오르골")]]:
+			if act[0] == "악기" and not Band.PARTS.has(act[1]) or act[0] == "소리" and (c.has("acts") or c.get("tap", "").begins_with("소리:")) and act[1] and not Band.PARTS.has(act[1]) and not Globe.SOUNDS.has(act[1]):
+				check(false, "소리가 있음: %s" % [act])
+	still = Piece.new()  # 빛: 등불 반대쪽으로 그림자가 눕는다
+	root.add_child(still)
+	still.setup({"pic": "deer", "zone": "stand", "chapter": 1, "on": [], "over": [], "fx": {}, "lit": [], "glow": [], "tones": [], "tint": Color.WHITE, "tag": "", "size": 0.3, "mood": {"soil": Color.WHITE}})
+	still.spot = Vector2(0.5, 0.8)
+	still._process(0.1)
+	still.face([[Vector2(0.3, 0.5), 0.6, Color.WHITE]])
+	check(still.cast.skew > 0, "왼쪽 등불이면 그림자는 오른쪽")
+	still.face([[Vector2(0.7, 0.5), 0.6, Color.WHITE]])
+	check(still.cast.skew < 0, "오른쪽 등불이면 그림자는 왼쪽")
+	still.free()
+	var town: Globe = load("res://snow/globe.gd").new()
+	root.add_child(town)
+	town._ready()
+	town.dress(3)
+	town.show_state(r, {"village": 1}, {}, 1)
+	town.hour = "밤"
+	check(town.pieces.village.lights().size() > 2, "밤에는 어느 화풍에서나 창문에 불이 켜짐")
+	town.hour = "그대로"
+	check(not town.pieces.village.lights(), "낮에는 꺼짐")
+	town.free()
 	check(r.boxes.size() == 6 and load("res://snow/main.gd").LOOKS.size() == 6 and range(1, 7).all(func(i): return FileAccess.file_exists("res://snow/ui/box-%d.webp.import" % i)), "상자 여섯 개에 화풍과 그림이 있음")
 	for c in r.at.values():
 		check(c.has("fate") != c.row.has("ending"), "운세가 있음: " + c.id)

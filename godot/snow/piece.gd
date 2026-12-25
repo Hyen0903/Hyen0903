@@ -33,6 +33,8 @@ var lively := false  # 가만히 두어도 움직이는 연출이 있다
 
 static var stirred := true  # 유리 안에 다시 그릴 것이 생겼다
 static var soft: Texture2D  # 그림자와 불빛에 쓰는 둥근 번짐
+static var lamps: Texture2D  # 유리 안의 불빛만 모은 그림. Globe가 그린다
+static var dusk := false  # 창문에 불을 켤 만큼 어둡다
 static var moods := {}
 static var mids := {}  # 그림의 평균 밝기
 static var look := 1:  # 상자마다 다른 화풍. piece.gdshader에 이름이 있다
@@ -48,6 +50,7 @@ static func pic(name: String) -> Texture2D:
 static func skin(role: int, name: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://snow/piece.gdshader")
+	m.set_shader_parameter("lamps", lamps)
 	dress(m, role, name)
 	return m
 
@@ -143,7 +146,7 @@ func setup(new_spec: Dictionary) -> void:
 		s.material.set_shader_parameter("root", 0.0)  # 얹은 그림은 땅에 안 닿는다
 		s.material.set_shader_parameter("px", Vector2.ONE / (s.scale * box() / dim))
 		extra.add_child(s)
-	if look == 5 and spec.pic == id:
+	if (look == 5 or dusk) and spec.pic == id:
 		for i in range(0, spec.lit.size(), 2):
 			var pane := Polygon2D.new()
 			var w := dim.x * 0.0085
@@ -235,6 +238,49 @@ func place() -> void:
 	glow.self_modulate.a = 0.34 + 0.06 * sin(t * 5.0) + 0.04 * sin(t * 13.0)
 	beam.position = art.position - Vector2(0, b.y * 0.42)
 	beam.scale = Vector2(cos(t * 0.9), 1)
+
+
+var flame: bool:  # 불꽃은 일렁이고 달이나 전등은 가만히 있다
+	get:
+		return spec.glow and Color(spec.glow[0]).r - Color(spec.glow[0]).b > 0.35
+
+
+## 이 재료가 내는 빛들. [자리, 반지름, 색], 자리와 반지름은 유리 지름에 대한 비율
+func lights() -> Array:
+	var out := []
+	var at := func(p: Vector2): return (position + art.transform * ((p - Vector2(0.5, 0.5)) * art.texture.get_size() * Vector2(-1 if art.flip_h else 1, 1))) / S
+	var flicker := (0.9 + 0.1 * sin(t * 5.0) * sin(t * 1.7) if flame else 1.0) * modulate.a
+	if spec.glow:
+		var g: Array = spec.glow
+		out.append([at.call(Vector2(g[1], g[2]) if spec.pic == id else Vector2(0.5, 0.7)), g[3], Color(g[0]) * flicker])
+	if spec.fx.has("빛"):
+		out.append([at.call(Vector2(0.5, 0.5)), 0.4, Color(spec.fx["빛"][2]) * flicker])
+	for p in panes.get_children():
+		if p is Polygon2D and not p.is_queued_for_deletion():
+			out.append([at.call(p.position / art.texture.get_size() + Vector2(0.5, 0.5)), 0.09, p.color * 0.5 * modulate.a])
+	return out
+
+
+## 가장 센 빛을 등지고 그림자를 떨군다. 빛이 없으면 화풍마다 정해 둔 쪽에서 온다
+func face(all: Array) -> void:
+	var b := box()
+	var body := (position + Vector2(0, -b.y * 0.4 if cast.visible else 0.0)) / S
+	var best := 0.12
+	var away := Vector2.ZERO
+	for l in all:
+		var d: Vector2 = body - l[0]
+		var k: float = l[2].get_luminance() * (1.0 - d.length() / l[1])
+		if k > best and d.length() > 0.04:  # 제 빛은 치지 않는다
+			best = k
+			away = d.normalized()
+			var rise := maxf(spot.y - l[0].y, 0.08)
+			cast.skew = atan2(clampf(d.x / rise * 0.5, -0.9, 0.9), 0.2)
+			cast.scale.y = art.scale.y * Vector2(clampf(d.x / rise * 0.5, -0.9, 0.9), 0.2).length()
+	if not away:
+		cast.skew = -0.9
+		cast.scale.y = art.scale.y * 0.30
+	for n in [art] + extra.get_children().filter(func(e): return e is Sprite2D):
+		n.material.set_shader_parameter("away", away)
 
 
 func _process(delta: float) -> void:

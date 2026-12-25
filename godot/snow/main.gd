@@ -13,6 +13,18 @@ const LOOKS := [
 	{"page": "0d1424", "ink": "e8ecf5", "dim": "aab6cf", "gold": "ffc65f", "button": "1e2e50"},
 	{"page": "f4e7cb", "ink": "20345a", "dim": "4a5468", "gold": "b93429", "button": "20345a", "letters": "f4e7cb"}]
 
+## 분위기 탭에서 고르는 것들. 글은 묶음 이름 밑에 붙는 설명
+var moods := {
+	"때": [Globe.HOURS.keys(), "밤에는 불빛이 잘 보입니다."],
+	"등불": [Globe.LANTERNS.keys(), "끌어서 옮기면 그림자가 따라갑니다."],
+	"음악": [["다 같이"] + Band.PARTS.keys(), "유리에 든 악기들이 한 곡을 나눠 맡습니다."],
+	"내리는 것": [Snowfall.KINDS.keys(), "빈 공간만큼 내립니다."],
+	"손장난": [TOOLS.keys(), "조합을 찾으면 열립니다."]}
+const TOOLS := {"김에 쓰기": "김", "색 바꾸기": "색칠", "답장 쓰기": "답장"}
+var knobs := {}  # 묶음 → 이름 → 단추
+var seen := {}  # 전에 열려 있던 것. 새로 열리면 탭에 표시한다
+var guided := false  # 하는 법을 봤다
+
 var rules := Combos.new()
 var picks := {}
 var fired := {}  # 지금 일어나 있는 조합
@@ -41,14 +53,19 @@ func _ready() -> void:
 	%Globe.tapped.connect(_on_tapped)
 	%Globe.changed.connect(save)
 	%Shake.pressed.connect(%Globe.jolt)
-	%Fall.pressed.connect(func():
-		%Globe.kind = %Globe.kinds[(%Globe.kinds.find(%Globe.kind) + 1) % %Globe.kinds.size()]
-		%Globe.jolt()
-		refresh()
+	%Wide.toggled.connect(func(on):  # 유리만 남기고 다 치운다
+		%Tray.visible = not on
+		%Note.visible = not on
+		%Bar.visible = not on
+		%Wide.text = "돌아가기" if on else "크게 보기")
+	for pair in [[%TabThings, %Things], [%TabMoods, %Moods], [%TabRecords, %Records]]:
+		pair[0].pressed.connect(open_tab.bind(pair[1]))
+	%How.pressed.connect(guide)
+	%Guide.done.connect(func():
+		guided = true
+		if not picks:
+			say("하늘부터 하나 골라 보세요.")
 		save())
-	%Fog.toggled.connect(func(on): use("김" if on else "", "유리에 손가락으로 써 보세요. 다시 누르면 끝납니다."))
-	%Paint.toggled.connect(func(on): use("색칠" if on else "", "놓은 재료를 누르면 색이 바뀝니다."))
-	%Reply.pressed.connect(open_reply)
 	%Book.pressed.connect(open_book)
 	%Days.pressed.connect(func(): open_sheet("[font_size=32]남은 엿새[/font_size]\n%s\n%s" % [rules.game.days, days("\n[color=#8a5a2c]%d일[/color]")]))
 	%Box.pressed.connect(open_boxes)
@@ -72,7 +89,9 @@ func _ready() -> void:
 	%Close.pressed.connect(func():
 		%Sheet.hide()
 		%Globe.fade(1.0)
-		save())
+		save()
+		if not guided:
+			guide())
 	%Erase.pressed.connect(%Draw.clear)
 	%Draw.changed.connect(save)
 	%Again.pressed.connect(func():
@@ -98,14 +117,144 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(186, 352)
 		%BoxList.add_child(b)
 	%BoxText.text = whole(rules.game.boxes)
+	for group in moods:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
+		var head := Label.new()
+		head.text = group
+		head.add_to_group("head")
+		var hint := Label.new()
+		hint.text = whole(moods[group][1])
+		hint.add_theme_font_size_override("font_size", 20)
+		hint.modulate.a = 0.8
+		line.add_child(head)
+		line.add_child(hint)
+		var flow := HFlowContainer.new()
+		for n in [line, flow]:
+			%Moods.get_child(0).add_child(n)
+		knobs[group] = {}
+		for name in moods[group][0]:
+			var b := Button.new()
+			b.text = name
+			b.toggle_mode = true
+			b.custom_minimum_size = Vector2(64, 44)
+			b.pressed.connect(turn.bind(group, name))
+			flow.add_child(b)
+			knobs[group][name] = b
 	get_window().size_changed.connect(arrange)
 	arrange()
 	row = maxi(0, rules.rows.rfind_custom(func(r): return r.choices.any(func(c): return picks.has(c.id))))
 	dress()
+	open_tab(%Things)
 	if rules.box:
 		open_row(row)
+		if not guided and not %Sheet.visible:
+			guide()
 	else:
 		open_boxes()
+
+
+func open_tab(page: Control) -> void:
+	for pair in [[%TabThings, %Things], [%TabMoods, %Moods], [%TabRecords, %Records]]:
+		pair[1].visible = pair[1] == page
+		pair[0].set_pressed_no_signal(pair[1] == page)
+	if page == %Moods:
+		%TabMoods.text = "분위기"
+
+
+func guide() -> void:
+	%Wide.button_pressed = false
+	open_tab(%Things)
+	var spots := [%Scroll, %Globe, %Rows, %TabMoods, %TabRecords]
+	%Guide.begin(range(mini(spots.size(), rules.game.guide.size())).map(func(i): return [spots[i], whole(rules.game.guide[i])]))
+
+
+## 분위기 단추를 눌렀다
+func turn(group: String, name: String) -> void:
+	if not open(group, name):
+		show_way(group, name)
+		return
+	match group:
+		"때": %Globe.hour = name
+		"등불":
+			%Globe.lantern = name
+			if name != "끔":
+				say("유리 안의 등불을 끌어서 옮겨 보세요.")
+		"음악": %Globe.band.lead = "" if name == "다 같이" else name
+		"내리는 것":
+			%Globe.kind = name
+			%Globe.jolt()
+		"손장난":
+			var tool: String = TOOLS[name]
+			if tool == "답장":
+				open_reply()
+			else:
+				use("" if %Globe.tool == tool else tool, "유리에 손가락으로 써 보세요. 다시 누르면 끝납니다." if tool == "김" else "놓은 재료를 누르면 색이 바뀝니다. 다시 누르면 끝납니다.")
+	refresh_moods()
+	save()
+
+
+## 지금 쓸 수 있나
+func open(group: String, name: String) -> bool:
+	match group:
+		"음악": return name == "다 같이" or name in %Globe.globals["악기"]
+		"내리는 것": return name in %Globe.globals["내림"]
+		"손장난": return %Globe.globals.has(TOOLS[name])
+	return true
+
+
+## 아직 없는 것을 열어 줄 재료들
+func way(group: String, name: String) -> Array:
+	for c in rules.at.values():
+		if group == "음악" and c.get("plays") == name:
+			return [c.title]
+	var act: Array = {"음악": ["악기", name], "내리는 것": ["내림", name], "손장난": [TOOLS.get(name)]}[group]
+	for c in rules.combos.values():
+		if c.part != "비밀" and c.acts.any(func(a): return Array(a) == act):
+			return c.needs
+	return []
+
+
+## 무엇을 넣으면 열리는지 말하고, 그 재료가 있는 데를 펴 준다
+func show_way(group: String, name: String) -> void:
+	refresh_moods()
+	var needs := way(group, name)
+	var lack := needs.filter(func(n): return not picks.has(rules.id_of[n]))
+	if group == "음악":
+		%Globe.play(name)
+	if not lack:
+		say("%s: 지금은 다른 조합에 가려져 있습니다." % name)
+		return
+	var c: Dictionary = rules.at[rules.id_of[lack[0]]]
+	var text := "%s 여는 재료: %s" % [name, " + ".join(lack)]
+	if not rules.met(picks, c.row):  # 집 안에 놓는 것이면 집부터
+		text += ". 그 전에 집부터 하나 넣어야 합니다."
+		c = rules.at[c.row.req[0][0]]
+	open_tab(%Things)
+	open_row(rules.rows.find(c.row))
+	say(text)
+	for b in %Tiles.get_children():
+		if b.get_meta("c") == c or b.get_meta("c").title in lack:
+			%Scroll.ensure_control_visible.call_deferred(b)
+			var tw := b.create_tween().set_loops(4)
+			tw.tween_property(b, "self_modulate", Color("ffc95c"), 0.3)
+			tw.tween_property(b, "self_modulate", Color.WHITE, 0.3)
+
+
+func refresh_moods() -> void:
+	var now := {"때": %Globe.hour, "등불": %Globe.lantern, "음악": %Globe.band.lead if open("음악", %Globe.band.lead) else "다 같이", "내리는 것": %Globe.kind, "손장난": TOOLS.find_key(%Globe.tool)}
+	var got := {}
+	for group in knobs:
+		for name in knobs[group]:
+			var b: Button = knobs[group][name]
+			var on := open(group, name)
+			b.set_pressed_no_signal(on and now[group] == name)
+			b.modulate.a = 1.0 if on else 0.45
+			if on:
+				got[group + name] = true
+	if seen and got.keys().any(func(n): return not seen.has(n)) and not %Moods.visible:
+		%TabMoods.text = "분위기 (새것)"
+	seen = got
 
 
 func open_boxes() -> void:
@@ -126,6 +275,8 @@ func choose(n: int) -> void:
 	dress()
 	open_row(row)
 	save()
+	if not guided and not %Sheet.visible:
+		guide()
 
 
 func dress() -> void:
@@ -137,7 +288,10 @@ func dress() -> void:
 	theme = null
 	worn.set_color("font_color", "Label", Color(look.ink))
 	%RowText.add_theme_color_override("font_color", Color(look.dim))
+	%Now.add_theme_color_override("font_color", Color(look.dim))
 	%Points.add_theme_color_override("font_color", Color(look.gold))
+	for head in get_tree().get_nodes_in_group("head"):
+		head.add_theme_color_override("font_color", Color(look.gold))
 	for state in ["", "hover_"]:
 		worn.set_color("font_color" if state == "" else "font_hover_color", "Button", Color(look.get("letters", look.ink)))
 	worn.get_stylebox("normal", "Button").bg_color = Color(look.button)
@@ -183,6 +337,15 @@ func restore(data: Dictionary) -> void:
 			pair[1].lines = data[pair[0]].filter(func(l): return l is Array and l.size() > 1)
 	if Snowfall.KINDS.has(data.get("fall")):
 		%Globe.kind = data.fall
+	if Globe.HOURS.has(data.get("hour")):
+		%Globe.hour = data.hour
+	if Globe.LANTERNS.has(data.get("lantern")):
+		%Globe.lantern = data.lantern
+	if data.get("lamp") is Array and data.lamp.size() == 2 and data.lamp.all(func(n): return n is float):
+		%Globe.lamp = Vector2(data.lamp[0], data.lamp[1]).clamp(Vector2.ZERO, Vector2.ONE)
+	if Band.PARTS.has(data.get("lead")):
+		%Globe.band.lead = data.lead
+	guided = data.get("guided") is bool and data.guided
 	%Mute.set_pressed_no_signal(data.get("mute") is bool and data.mute)
 	AudioServer.set_bus_mute(0, %Mute.button_pressed)
 
@@ -190,7 +353,7 @@ func restore(data: Dictionary) -> void:
 func save() -> void:
 	# 고른 순서가 곧 규칙이라 열쇠를 정렬하면 안 된다
 	var text := JSON.stringify({"box": rules.box, "picks": picks, "places": %Globe.places, "found": found.keys(), "read": read, "luck": rules.luck,
-		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "mute": %Mute.button_pressed}, "", false)
+		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "hour": %Globe.hour, "lantern": %Globe.lantern, "lamp": [%Globe.lamp.x, %Globe.lamp.y], "lead": %Globe.band.lead, "guided": guided, "mute": %Mute.button_pressed}, "", false)
 	if OS.has_feature("web"):  # 웹에서는 파일이 1~2초 뒤에야 적힌다. 그 전에 창을 닫아도 남게 바로 적어 둔다
 		JavaScriptBridge.eval("try{localStorage.setItem('snow_picks',%s)}catch(e){}" % JSON.stringify(text))
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)
@@ -225,8 +388,7 @@ func say(text: String) -> void:
 func use(tool: String, hint: String) -> void:
 	%Globe.tool = tool
 	%Globe.breathe()
-	%Fog.set_pressed_no_signal(tool == "김")
-	%Paint.set_pressed_no_signal(tool == "색칠")
+	refresh_moods()
 	if tool:
 		say(hint)
 	save()
@@ -380,11 +542,8 @@ func refresh() -> void:
 	%Globe.show_state(rules, picks, fired, ch)
 	for i in %Chapters.get_child_count():
 		%Chapters.get_child(i).set_pressed_no_signal(i + 1 == ch)
-	%Fall.visible = %Globe.kinds.size() > 1
-	%Fall.text = "내리는 것: " + %Globe.kind
-	%Fog.visible = %Globe.globals.has("김")
-	%Paint.visible = %Globe.globals.has("색칠")
-	%Reply.visible = %Globe.globals.has("답장")
+	refresh_moods()
+	%Now.text = whole("지금 일어난 일: " + ", ".join(fired.keys())) if fired else ""
 	if %Globe.tool and not %Globe.globals.has(%Globe.tool):
 		use("", "")
 	%Book.text = "조합 수첩 %d/%d" % [found.size(), rules.combos.size()]

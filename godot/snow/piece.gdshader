@@ -1,6 +1,10 @@
 shader_type canvas_item;
 // 재료 한 장을 놓인 자리의 공기에 맞추고, 받은 상자의 화풍으로 그린다
 global uniform int look;  // 1 유화, 2 종이, 3 수채화, 4 인형, 5 밤, 6 카드
+global uniform vec3 over;  // 하늘에서 내려오는 빛
+global uniform vec3 under;  // 발치에 고이는 빛
+uniform sampler2D lamps : filter_linear, repeat_disable, hint_default_black;  // 불빛만 모은 그림
+uniform vec2 away = vec2(0.0);  // 가장 센 불빛에서 멀어지는 쪽. 0이면 화풍마다 정해 둔 쪽
 uniform int role = 3;  // 0 하늘이나 벽, 1 먼 풍경, 2 땅, 3 재료, 4 받침대
 uniform vec3 air = vec3(0.6);  // 지평선 색
 uniform vec3 soil = vec3(0.5);  // 발밑 색
@@ -79,6 +83,18 @@ void fragment() {
 	vec2 p = uv / texel / px;  // 화면 점으로 잰 자리
 	vec4 c = at(TEXTURE, texel, uv, vec2(0.0), 1.0);
 	float g = dot(c.rgb, GRAY);
+	vec3 amb = role == 4 ? mix(vec3(1.0), under, 0.75) : mix(over, under, smoothstep(0.12, 0.80, SCREEN_UV.y));
+	vec3 pool = role == 4 ? vec3(0.0) : texture(lamps, SCREEN_UV).rgb * 2.5;  // 겹친 빛이 넘치지 않게 어둡게 모아 둔 것
+	bool open_sky = role == 0 && !indoor;
+	pool *= (look == 5 ? 1.1 : 0.40 + 1.1 * clamp(1.0 - dot(amb, GRAY), 0.0, 1.0)) * (open_sky ? mix(0.3, 2.2, smoothstep(0.70, 0.95, g)) : 1.0);  // 어두울수록 잘 보이고, 하늘에서는 달과 구름만 받는다
+	float fade = (open_sky ? 0.65 : role == 2 ? 0.45 : 0.0) * clamp(length(amb - 1.0) * 1.3, 0.0, 1.0);  // 하늘과 땅은 제 색을 놓고 그때의 색을 입는다
+	pool /= max(1.0, max(pool.r, max(pool.g, pool.b)) / 0.95);
+	vec3 lum = amb + pool;
+	float peak = max(lum.r, max(lum.g, lum.b));
+	lum *= peak > 1.0 ? (1.18 - 0.18 * exp(-3.0 * (peak - 1.0))) / peak : 1.0;  // 불이 여럿이어도 색은 남는다
+	bool near_lamp = away != vec2(0.0);
+	vec3 raw = c.rgb;
+	float raw_a = c.a;
 	vec3 base = c.rgb;  // 앞의 두 화풍은 공기 색에 맞춘다
 	base = mix(vivid(base, role == 1 ? 1.7 : 1.0), vec3(g), haze * 0.4) * light;
 	base = mix(base, air, haze * 0.55);
@@ -105,8 +121,8 @@ void fragment() {
 			c.rgb = body;
 		} else {
 			float cut = grow(TEXTURE, texel, uv, c.a, 4.5);
-			float near = at(TEXTURE, texel, uv, vec2(-2.0, -5.0), 7.0).a;
-			float far = at(TEXTURE, texel, uv, vec2(-7.0, -14.0), 16.0).a;
+			float near = at(TEXTURE, texel, uv, near_lamp ? -away * 5.4 : vec2(-2.0, -5.0), 7.0).a;
+			float far = at(TEXTURE, texel, uv, near_lamp ? -away * 15.6 : vec2(-7.0, -14.0), 16.0).a;
 			float dark = 1.0 - (1.0 - 0.36 * smoothstep(0.1, 0.9, near)) * (1.0 - 0.42 * smoothstep(0.0, 1.0, far));
 			body = mix(vec3(0.985, 0.965, 0.92) * (1.0 + 0.03 * fiber), body, smoothstep(0.35, 0.65, c.a));
 			c.a = cut + dark * (1.0 - cut);
@@ -157,7 +173,7 @@ void fragment() {
 			}
 			n *= role == 3 ? 1.0 : 0.6;
 			vec3 v = normalize(vec3(-n, 1.0));
-			float lit = clamp(dot(v, vec3(-0.45, -0.62, 0.64)), 0.0, 1.0);
+			float lit = clamp(dot(v, vec3(near_lamp ? -away * 0.766 : vec2(-0.45, -0.62), 0.64)), 0.0, 1.0);
 			c.rgb = vivid(c.rgb * light, 1.25) * (0.50 + 0.86 * lit) + 0.34 * pow(clamp(dot(v, vec3(-0.18, -0.30, 0.935)), 0.0, 1.0), 40.0) * step(0.02, dot(n, n));
 			c.a = smoothstep(0.35, 0.65, c.a);
 			if (role == 2) {  // 땅은 가운데가 솟은 솜 언덕
@@ -201,14 +217,15 @@ void fragment() {
 			}
 			c.rgb = mix(night, c.rgb * vec3(1.15, 0.98, 0.72), warm);
 			if (role == 3) {  // 한쪽 모서리에 불빛이 걸린다
-				float rim = c.a - at(TEXTURE, texel, uv, vec2(3.0, -2.5), 1.5).a;
+				float rim = c.a - at(TEXTURE, texel, uv, near_lamp ? -away * 3.9 : vec2(3.0, -2.5), 1.5).a;
 				c.rgb += vec3(1.0, 0.68, 0.32) * smoothstep(0.25, 0.9, rim) * 0.55;
 			}
 		}
 
 	} else {  // 여섯 색으로만 찍는다. 두 색 사이는 망점으로 메운다
 		vec3 s = at(TEXTURE, texel, uv, vec2(0.0), role == 0 ? 3.5 : role == 3 ? 1.8 : 2.6).rgb;
-		s = vivid(s, role == 0 ? 2.2 : 1.9) * tone.rgb * (role == 0 ? light : vec3(1.0));  // 물든 색도 여섯 색 안에서 고른다
+		s = vivid(s, role == 0 ? 2.2 : 1.9) * tone.rgb * (role == 0 ? light : vec3(1.0));
+		s = mix(s, vec3(dot(s, GRAY)), fade) * lum;  // 물든 색도 여섯 색 안에서 고른다
 		dye.rgb = vec3(1.0);
 		s += (dot(s, GRAY) - mid) * 0.7 + (role == 2 ? 0.16 : role == 1 ? -0.12 : role == 0 && !indoor ? -0.20 : 0.0);
 		vec2 q = mat2(vec2(0.82, 0.57), vec2(-0.57, 0.82)) * p * 1.15;
@@ -230,6 +247,17 @@ void fragment() {
 		}
 		c.rgb = ink * (1.0 + 0.05 * (noise(p * 0.7) - 0.5));
 		c.rgb = mix(c.rgb, INK[0], smoothstep(0.86, 0.93, noise(p * 0.45) * 0.6 + noise(p * 0.11) * 0.5) * 0.7);
+	}
+	c.rgb = mix(c.rgb, vec3(dot(c.rgb, GRAY)), look > 5 ? 0.0 : fade);
+	if (look == 5 && role != 4) {  // 밤은 이미 어두우니 빛깔만 바꾼다
+		c.rgb = c.rgb * mix(vec3(1.0), amb / max(max(amb.r, amb.g), amb.b), 0.8) + raw * pool * 0.85;
+	} else if (look == 1 || look == 2 || look == 4 || role == 4 && look != 6) {
+		c.rgb *= lum;
+	} else if (look == 3) {  // 종이는 조금 덜 어두워진다
+		c.rgb *= mix(vec3(1.0), lum, 0.88);
+	}
+	if (role == 3 && near_lamp && look != 3 && look != 6) {  // 불빛 쪽 모서리가 밝다
+		c.rgb += pool * 0.55 * smoothstep(0.25, 0.9, raw_a - at(TEXTURE, texel, uv, -away * 4.0, 1.5).a);
 	}
 	COLOR = c * dye;
 }

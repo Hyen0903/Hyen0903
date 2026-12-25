@@ -1,10 +1,11 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://snow/main.gd" id="1"]
 [ext_resource type="Theme" path="res://snow/theme.tres" id="2"]
 [ext_resource type="Shader" path="res://snow/page.gdshader" id="3"]
 [ext_resource type="Script" path="res://snow/globe.gd" id="4"]
 [ext_resource type="Script" path="res://snow/scribble.gd" id="5"]
+[ext_resource type="Script" path="res://snow/guide.gd" id="6"]
 
 [sub_resource type="ShaderMaterial" id="page"]
 shader = ExtResource("3")
@@ -49,6 +50,7 @@ size_flags_stretch_ratio = 0.92
 theme_override_constants/separation = 8
 
 [node name="Bar" type="HBoxContainer" parent="Margin/Split/Left"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -81,31 +83,19 @@ layout_mode = 2
 text = "흔들기"
 custom_minimum_size = Vector2(0, 44)
 
-[node name="Fall" type="Button" parent="Margin/Split/Left/Tools"]
+[node name="Wide" type="Button" parent="Margin/Split/Left/Tools"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "눈"
-custom_minimum_size = Vector2(0, 44)
-
-[node name="Fog" type="Button" parent="Margin/Split/Left/Tools"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "김에 쓰기"
+text = "크게 보기"
 custom_minimum_size = Vector2(0, 44)
 toggle_mode = true
 
-[node name="Paint" type="Button" parent="Margin/Split/Left/Tools"]
+[node name="Mute" type="Button" parent="Margin/Split/Left/Tools"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "색 바꾸기"
+text = "소리 끄기"
 custom_minimum_size = Vector2(0, 44)
 toggle_mode = true
-
-[node name="Reply" type="Button" parent="Margin/Split/Left/Tools"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "답장 쓰기"
-custom_minimum_size = Vector2(0, 44)
 
 [node name="Note" type="PanelContainer" parent="Margin/Split/Left"]
 unique_name_in_owner = true
@@ -126,79 +116,163 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 10
 
-[node name="Chapters" type="HBoxContainer" parent="Margin/Split/Tray"]
+[node name="Tabs" type="HBoxContainer" parent="Margin/Split/Tray"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Rows" type="HFlowContainer" parent="Margin/Split/Tray"]
+[node name="TabThings" type="Button" parent="Margin/Split/Tray/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "재료"
+custom_minimum_size = Vector2(0, 52)
+size_flags_horizontal = 3
+toggle_mode = true
+theme_override_font_sizes/font_size = 27
+
+[node name="TabMoods" type="Button" parent="Margin/Split/Tray/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "분위기"
+custom_minimum_size = Vector2(0, 52)
+size_flags_horizontal = 3
+toggle_mode = true
+theme_override_font_sizes/font_size = 27
+
+[node name="TabRecords" type="Button" parent="Margin/Split/Tray/Tabs"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "기록"
+custom_minimum_size = Vector2(0, 52)
+size_flags_horizontal = 3
+toggle_mode = true
+theme_override_font_sizes/font_size = 27
+
+[node name="Things" type="VBoxContainer" parent="Margin/Split/Tray"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="Chapters" type="HBoxContainer" parent="Margin/Split/Tray/Things"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Rows" type="HFlowContainer" parent="Margin/Split/Tray/Things"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="RowText" type="Label" parent="Margin/Split/Tray"]
+[node name="RowText" type="Label" parent="Margin/Split/Tray/Things"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
 theme_override_colors/font_color = Color(0.78, 0.8, 0.76, 1)
 
-[node name="Scroll" type="ScrollContainer" parent="Margin/Split/Tray"]
+[node name="Scroll" type="ScrollContainer" parent="Margin/Split/Tray/Things"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Tiles" type="HFlowContainer" parent="Margin/Split/Tray/Scroll"]
+[node name="Tiles" type="HFlowContainer" parent="Margin/Split/Tray/Things/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 
-[node name="Foot" type="HFlowContainer" parent="Margin/Split/Tray"]
+[node name="Moods" type="ScrollContainer" parent="Margin/Split/Tray"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Margin/Split/Tray/Moods"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Records" type="ScrollContainer" parent="Margin/Split/Tray"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="Margin/Split/Tray/Records"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="KeptHead" type="Label" parent="Margin/Split/Tray/Records/List" groups=["head"]]
+layout_mode = 2
+text = "적어 둔 것"
+
+[node name="Kept" type="HFlowContainer" parent="Margin/Split/Tray/Records/List"]
 layout_mode = 2
 
-[node name="Book" type="Button" parent="Margin/Split/Tray/Foot"]
+[node name="Book" type="Button" parent="Margin/Split/Tray/Records/List/Kept"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "조합 수첩"
 custom_minimum_size = Vector2(0, 44)
 
-[node name="Days" type="Button" parent="Margin/Split/Tray/Foot"]
+[node name="Days" type="Button" parent="Margin/Split/Tray/Records/List/Kept"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "남은 엿새"
 custom_minimum_size = Vector2(0, 44)
 
-[node name="Box" type="Button" parent="Margin/Split/Tray/Foot"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "상자"
-custom_minimum_size = Vector2(0, 44)
-
-[node name="Letter" type="Button" parent="Margin/Split/Tray/Foot"]
+[node name="Letter" type="Button" parent="Margin/Split/Tray/Records/List/Kept"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "편지"
 custom_minimum_size = Vector2(0, 44)
 
-[node name="Copy" type="Button" parent="Margin/Split/Tray/Foot"]
+[node name="Copy" type="Button" parent="Margin/Split/Tray/Records/List/Kept"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "결과 복사"
 custom_minimum_size = Vector2(0, 44)
 
-[node name="Mute" type="Button" parent="Margin/Split/Tray/Foot"]
+[node name="GiftHead" type="Label" parent="Margin/Split/Tray/Records/List" groups=["head"]]
+layout_mode = 2
+text = "받은 상자. 누르면 다른 상자로 바꿉니다"
+
+[node name="Gift" type="HFlowContainer" parent="Margin/Split/Tray/Records/List"]
+layout_mode = 2
+
+[node name="Box" type="Button" parent="Margin/Split/Tray/Records/List/Gift"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "소리 끄기"
+text = "상자"
 custom_minimum_size = Vector2(0, 44)
-toggle_mode = true
 
-[node name="Reset" type="Button" parent="Margin/Split/Tray/Foot"]
+[node name="HelpHead" type="Label" parent="Margin/Split/Tray/Records/List" groups=["head"]]
+layout_mode = 2
+text = "도움말"
+
+[node name="Help" type="HFlowContainer" parent="Margin/Split/Tray/Records/List"]
+layout_mode = 2
+
+[node name="How" type="Button" parent="Margin/Split/Tray/Records/List/Help"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "하는 법"
+custom_minimum_size = Vector2(0, 44)
+
+[node name="Reset" type="Button" parent="Margin/Split/Tray/Records/List/Help"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "처음부터"
 custom_minimum_size = Vector2(0, 44)
+
+[node name="Now" type="Label" parent="Margin/Split/Tray/Records/List"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
 
 [node name="Toasts" type="VBoxContainer" parent="Margin/Split/Left/Globe"]
 unique_name_in_owner = true
@@ -329,6 +403,47 @@ layout_mode = 2
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
 alignment = 1
+
+[node name="Guide" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 14
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("6")
+
+[node name="GuidePaper" type="PanelContainer" parent="Guide"]
+unique_name_in_owner = true
+layout_mode = 0
+
+[node name="Box" type="VBoxContainer" parent="Guide/GuidePaper"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="GuideText" type="Label" parent="Guide/GuidePaper/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Paper"
+custom_minimum_size = Vector2(420, 0)
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Guide/GuidePaper/Box"]
+layout_mode = 2
+alignment = 1
+
+[node name="GuideSkip" type="Button" parent="Guide/GuidePaper/Box/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "건너뛰기"
+custom_minimum_size = Vector2(0, 44)
+
+[node name="GuideNext" type="Button" parent="Guide/GuidePaper/Box/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "다음"
+custom_minimum_size = Vector2(0, 44)
 
 [node name="Confirm" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true

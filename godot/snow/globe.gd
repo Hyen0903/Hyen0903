@@ -10,7 +10,10 @@ const LINE := 0.62  # 땅이 시작하는 높이
 const FAR := Vector2(0.67, 0.74)  # 먼 풍경의 발치. 늘 땅에 가려져서 언덕 너머에 선 것처럼 보인다
 const AREA := {"far": Rect2(0.16, 0.69, 0.68, 0.04), "sky": Rect2(0.3, 0.24, 0.4, 0.08), "air": Rect2(0.22, 0.17, 0.56, 0.24), "wall": Rect2(0.24, 0.27, 0.52, 0.2), "hang": Rect2(0.32, 0.02, 0.36, 0.01), "flat": Rect2(0.5, 0.86, 0, 0),
 	"floor": Rect2(0.18, 0.71, 0.64, 0.08), "stand": Rect2(0.18, 0.72, 0.64, 0.19), "table": Rect2(0.24, 0.88, 0.52, 0.07), "back": Rect2(0.5, 0.5, 0, 0)}
-const SOUNDS := {"종": "bell", "피아노": "piano", "바이올린": "violin", "북": "drum", "똑똑": "knock", "새": "bird", "기적": "whistle", "째깍": "tick", "반짝": "glint", "바람": "wind", "물": "water", "불": "fire", "오르골": "musicbox", "딩": "chime"}
+const SOUNDS := {"똑똑": "knock", "새": "bird", "기적": "whistle", "째깍": "tick", "반짝": "glint", "바람": "wind", "물": "water", "불": "fire", "딩": "chime"}  # 악기는 Band에 있다
+## 때마다 위에서 내려오는 빛과 발치의 빛
+const HOURS := {"그대로": [Vector3(1, 1, 1), Vector3(1, 1, 1)], "아침": [Vector3(0.84, 0.93, 1.10), Vector3(1.14, 1.0, 0.88)], "해질녘": [Vector3(0.66, 0.54, 0.86), Vector3(1.16, 0.76, 0.54)], "밤": [Vector3(0.18, 0.25, 0.48), Vector3(0.30, 0.38, 0.62)]}
+const LANTERNS := {"끔": "00000000", "호박빛": "ffb45c", "달빛": "a9c8ff", "장밋빛": "ff9aac"}
 
 var places := {}  # id → [x, y, 뒤집음, 색, 놓인 장과 자리]
 var kinds: Array = ["눈"]  # 내릴 수 있는 것
@@ -20,8 +23,29 @@ var kind := "눈":
 		snow.kind = v
 var tool := ""  # "김": 유리에 쓰기, "색칠": 색 바꾸기
 var globals := {}  # 유리 전체에 걸린 연출
+var hour := "그대로":
+	set(v):
+		var was: Array = HOURS[hour]
+		hour = v
+		Piece.dusk = v in ["해질녘", "밤"]
+		for p in pieces.values():  # 창문에 불을 켜거나 끈다
+			p.setup(p.spec)
+		if is_inside_tree():
+			create_tween().tween_method(func(k): _sky(was[0].lerp(HOURS[v][0], k), was[1].lerp(HOURS[v][1], k)), 0.0, 1.0, 0.9)
+		else:
+			_sky(HOURS[v][0], HOURS[v][1])
+var lantern := "끔":  # 손으로 옮기는 등불의 빛깔
+	set(v):
+		lantern = v
+		Piece.stirred = true
+		wick.queue_redraw()
+var lamp := Vector2(0.3, 0.36)  # 등불의 자리
 var pieces := {}  # id → Piece
 
+var lamps := SubViewport.new()  # 불빛만 모아 그리는 작은 그림. 재료들이 이걸 보고 밝아진다
+var flames := Node2D.new()
+var wick := Node2D.new()  # 유리 위에 보이는 등불
+var band := Band.new()
 var world := SubViewport.new()
 var grain := SubViewport.new()  # 유화 상자의 붓이 눕는 방향
 var paint := SubViewport.new()  # 유화 상자가 한 붓으로 다시 그린 그림
@@ -42,12 +66,24 @@ var sounds: Array = []  # 흔들면 나는 소리
 var held: Piece
 var from := Vector2.ZERO
 var dragged := false
+var carry := false  # 등불을 들고 있다
 var lag := Vector2.ZERO  # 흔들려서 밀려난 만큼
 var speed := Vector2.ZERO
 var rest := 0.0  # 한 번 흔든 것으로 치는 동안
 
 
 func _ready() -> void:
+	lamps.size = Vector2i(180, 180)
+	lamps.transparent_bg = true
+	lamps.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	lamps.add_child(flames)
+	flames.material = CanvasItemMaterial.new()
+	flames.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	flames.draw.connect(_draw_flames)
+	Piece.lamps = lamps.get_texture()
+	wick.draw.connect(_draw_wick)
+	wick.material = flames.material
+	speaker.volume_db = -4.0
 	world.size = Vector2i(int(S), int(S))
 	world.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # 셰이더가 흐린 그림을 읽는다
 	grain.size = Vector2i(180, 180)
@@ -86,6 +122,7 @@ func _ready() -> void:
 	for n in [empty, table, land]:
 		n.material.set_shader_parameter("px", Vector2.ONE / n.scale)
 		world.add_child(n)
+	view.add_child(wick)
 	view.add_child(snow)  # 붓질을 거치면 눈송이가 뭉개져서 유리 위에 따로 그린다
 	stand.texture = preload("res://snow/ui/stand.webp")
 	glass.shader = preload("res://snow/glass.gdshader")
@@ -96,7 +133,7 @@ func _ready() -> void:
 	for n in [stand, view]:
 		n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		n.mouse_filter = MOUSE_FILTER_IGNORE
-	for n in [world, grain, paint, pad, stand, view, speaker]:
+	for n in [lamps, world, grain, paint, pad, stand, view, speaker, band]:
 		add_child(n)
 
 
@@ -114,7 +151,41 @@ func rect() -> Rect2:
 	return Rect2((size.x - d) / 2, (size.y - d * 1.13) / 2, d, d)
 
 
+## 하늘빛을 바꾼다
+func _sky(top: Vector3, low: Vector3) -> void:
+	RenderingServer.global_shader_parameter_set("over", top)
+	RenderingServer.global_shader_parameter_set("under", low)
+	snow.self_modulate = Color.WHITE.lerp(Color(low.x, low.y, low.z), 0.5)
+	Piece.stirred = true
+
+
+## 유리 안의 빛을 모두 모은다
+func _lights() -> Array:
+	var out := [] if lantern == "끔" else [[lamp, 0.55, Color(LANTERNS[lantern])]]
+	for p in pieces.values():
+		out += p.lights()
+	return out
+
+
+func _draw_flames() -> void:
+	var side := float(lamps.size.x)
+	for l in _lights():
+		var r: float = l[1] * side
+		flames.draw_texture_rect(Piece.soft, Rect2(l[0] * side - Vector2(r, r), Vector2(r, r) * 2), false, Color(l[2] * 0.4, 1.0))
+
+
+func _draw_wick() -> void:
+	if lantern != "끔":
+		var c := Color(LANTERNS[lantern])
+		for r in [58.0, 22.0]:
+			wick.draw_texture_rect(Piece.soft, Rect2(lamp * S - Vector2(r, r), Vector2(r, r) * 2), false, Color(c, 0.5 if r > 30 else 1.0))
+		wick.draw_circle(lamp * S, 7.0, Color.WHITE)
+
+
 func play(sound: String) -> void:
+	if Band.PARTS.has(sound):
+		band.solo(sound)
+		return
 	speaker.stream = load("res://snow/sounds/%s.ogg" % SOUNDS[sound])
 	speaker.play()
 
@@ -122,12 +193,14 @@ func play(sound: String) -> void:
 ## 고른 것과 일어난 조합에서 무엇이 어디에 어떻게 보이는지 뽑는다
 func _specs(rules: Combos, picks: Dictionary, fired: Dictionary) -> Dictionary:
 	var specs := {}
-	globals = {"내림": ["눈"], "소리": []}
+	globals = {"내림": ["눈"], "소리": [], "악기": ["오르골"]}
 	for id in picks:
 		var c: Dictionary = rules.at[id]
 		var zone: String = c.get("zone", c.row.get("zone", ""))
+		if c.has("plays"):
+			globals["악기"].append(c.plays)
 		if zone:
-			specs[id] = {"pic": id, "zone": zone, "chapter": c.row.chapter, "on": [], "over": [], "fx": {}, "lit": c.get("lit", []), "tones": c.get("tones", []), "tint": Color.WHITE, "tag": "", "gone": false,
+			specs[id] = {"pic": id, "zone": zone, "chapter": c.row.chapter, "on": [], "over": [], "fx": {}, "lit": c.get("lit", []), "tones": c.get("tones", []), "glow": c.get("glow", []), "tint": Color.WHITE, "tag": "", "gone": false,
 				"size": 1.0 if zone in ["back", "ground"] else c.get("size", c.row.get("size", 0.3)), "y": c.get("y", 0.0)}
 	for c in fired.values():
 		for n in c.gone:
@@ -154,7 +227,7 @@ func _specs(rules: Combos, picks: Dictionary, fired: Dictionary) -> Dictionary:
 				"이름표":
 					for n in c.needs:
 						specs[rules.id_of[n]].tag = n
-				"내림", "소리": globals[act[0]].append(act[1])
+				"내림", "소리", "악기": globals[act[0]].append(act[1])
 				_:
 					if s:
 						s.fx[act[0]] = act
@@ -232,6 +305,8 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 	if kind not in kinds:
 		kind = kinds[-1]
 	sounds = globals["소리"]
+	if band.on != globals["악기"]:
+		band.on = globals["악기"]
 	snow.up = globals.has("거꾸로")
 	for m in [glass, paint.get_child(0).material]:
 		m.set_shader_parameter("brush", 1.6 if globals.has("붓질") else 1.0)
@@ -327,8 +402,13 @@ func _process(delta: float) -> void:
 	dry -= delta
 	lagging = lerpf(lagging, delta, 0.1)
 	# 유리 안은 움직인 것이 있을 때만 초당 30번, 유화는 20번 그린다. 느린 기기에서는 더 뜸하게 그려서 눈과 흔들림을 살린다
-	if is_visible_in_tree() and dry < (0.0 if Piece.stirred else -0.07 if Piece.look == 5 and chapter != 2 else -INF):  # 밤하늘의 별은 늘 깜박인다
+	if is_visible_in_tree() and dry < (0.0 if Piece.stirred else -0.07 if Piece.look == 5 and chapter != 2 or Piece.look != 1 and pieces.values().any(func(p): return p.flame) else -INF):  # 밤하늘의 별과 촛불은 늘 깜박인다. 유화는 마른 그림이라 가만히 있다
 		Piece.stirred = false
+		var all := _lights()
+		for p in pieces.values():
+			p.face(all)
+		flames.queue_redraw()
+		lamps.render_target_update_mode = SubViewport.UPDATE_ONCE
 		dry = maxf(0.05 if Piece.look == 1 else 0.033, lagging * 4.0 if lagging > 0.03 else 0.0)
 		for v in [world, grain, paint] if Piece.look == 1 else [world]:
 			v.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -339,6 +419,7 @@ func _process(delta: float) -> void:
 	view.position = r.position + lag
 	view.size = r.size
 	snow.scale = r.size / S
+	wick.scale = snow.scale
 	stand.size = Vector2(r.size.x * 0.80, r.size.x * 0.80 * 210 / 760)
 	stand.position = r.position + Vector2(r.size.x * 0.10, r.size.y * 0.915) + lag * 0.7
 
@@ -354,10 +435,14 @@ func _gui_input(event: InputEvent) -> void:
 			if tool == "김":
 				fog.begin(p)
 				return
+			carry = lantern != "끔" and p.distance_to(lamp) < 0.09
+			if carry:
+				return
 			for q in pieces.values():
 				if q.hit(p * S) and (not held or q.z_index > held.z_index):
 					held = q
-		elif tool == "김":
+		elif tool == "김" or carry:
+			carry = false
 			changed.emit()
 		else:
 			if not dragged and held:
@@ -375,6 +460,11 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		if tool == "김":
 			fog.extend((event.position - r.position) / r.size)
+			return
+		if carry:
+			lamp = ((event.position - r.position) / r.size - Vector2(0.5, 0.5)).limit_length(0.46) + Vector2(0.5, 0.5)
+			wick.queue_redraw()
+			Piece.stirred = true
 			return
 		if not dragged and event.position.distance_to(from) < 8:
 			return
