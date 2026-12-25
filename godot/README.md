@@ -118,6 +118,8 @@ max=1
 
 브금은 "고요한 밤"(그루버, 1818) 한 곡입니다. 악기마다 따로 녹음한 것(`snow/music/`)을 한꺼번에 틀어서, 유리에 든 악기만큼 두꺼워집니다. 곡을 바꾸려면 `art/collage/snow/music.py`의 `TUNE`과 `BARS`를 고쳐 다시 돌리면 됩니다. 가져온 뒤에는 고도의 가져오기 탭에서 Loop가 켜져 있어야 합니다. 악기 소리는 MuseScore General 사운드폰트(S. Christian Collins 외, MIT)로 냈습니다.
 
+다른 노래를 틀고 싶으면 `snow/music/song.ogg`로 넣으면 됩니다. 있으면 그 노래부터 나오고, 분위기 탭의 음악에서 악기 연주로 바꿀 수 있습니다. 이 저장소는 공개라 `song.*`은 올라가지 않게 해 두었습니다. 저작권 있는 음원이 든 실행 파일도 아무 데나 올리지 마세요.
+
 때(아침, 해질녘, 밤)의 빛깔은 `snow/globe.gd`의 `HOURS`, 등불 빛깔은 `LANTERNS`에 있습니다.
 
 상자 색을 고치려면 `snow/main.gd` 맨 위의 `LOOKS`를, 상자에 붙은 그림을 바꾸려면 `snow/ui/box-1.webp`부터 `box-6.webp`까지를 바꾸면 됩니다.

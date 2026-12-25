@@ -17,7 +17,7 @@ const LOOKS := [
 var moods := {
 	"때": [Globe.HOURS.keys(), "밤에는 불빛이 잘 보입니다."],
 	"등불": [Globe.LANTERNS.keys(), "끌어서 옮기면 그림자가 따라갑니다."],
-	"음악": [["다 같이"] + Band.PARTS.keys(), "유리에 든 악기들이 한 곡을 나눠 맡습니다."],
+	"음악": [(["노래"] if ResourceLoader.exists(Band.SONG) else []) + ["다 같이"] + Band.PARTS.keys(), "유리에 든 악기들이 한 곡을 나눠 맡습니다."],
 	"내리는 것": [Snowfall.KINDS.keys(), "빈 공간만큼 내립니다."],
 	"손장난": [TOOLS.keys(), "조합을 찾으면 열립니다."]}
 const TOOLS := {"김에 쓰기": "김", "색 바꾸기": "색칠", "답장 쓰기": "답장"}
@@ -202,7 +202,7 @@ func turn(group: String, name: String) -> void:
 ## 지금 쓸 수 있나
 func open(group: String, name: String) -> bool:
 	match group:
-		"음악": return name == "다 같이" or name in %Globe.globals["악기"]
+		"음악": return name in ["노래", "다 같이"] or name in %Globe.globals["악기"]
 		"내리는 것": return name in %Globe.globals["내림"]
 		"손장난": return %Globe.globals.has(TOOLS[name])
 	return true
@@ -353,8 +353,8 @@ func restore(data: Dictionary) -> void:
 		%Globe.lampz = clampf(data.lampz, -1.0, 1.0)
 	if data.get("yaw") is float:
 		%Globe.yaw = fmod(data.yaw, TAU)
-	if Band.PARTS.has(data.get("lead")):
-		%Globe.band.lead = data.lead
+	if data.get("lead") is String and (Band.PARTS.has(data.lead) or data.lead == "다 같이"):
+		%Globe.band.lead = "" if data.lead == "다 같이" else data.lead
 	guided = data.get("guided") is bool and data.guided
 	%Mute.set_pressed_no_signal(data.get("mute") is bool and data.mute)
 	AudioServer.set_bus_mute(0, %Mute.button_pressed)
@@ -363,7 +363,7 @@ func restore(data: Dictionary) -> void:
 func save() -> void:
 	# 고른 순서가 곧 규칙이라 열쇠를 정렬하면 안 된다
 	var text := JSON.stringify({"box": rules.box, "picks": picks, "places": %Globe.places, "found": found.keys(), "read": read, "luck": rules.luck,
-		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "hour": %Globe.hour, "lantern": %Globe.lantern, "lamp": [%Globe.lamp.x, %Globe.lamp.y], "lampz": %Globe.lampz, "yaw": fmod(%Globe.yaw, TAU), "lead": %Globe.band.lead, "guided": guided, "mute": %Mute.button_pressed}, "", false)
+		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "hour": %Globe.hour, "lantern": %Globe.lantern, "lamp": [%Globe.lamp.x, %Globe.lamp.y], "lampz": %Globe.lampz, "yaw": fmod(%Globe.yaw, TAU), "lead": %Globe.band.lead if %Globe.band.lead else "다 같이", "guided": guided, "mute": %Mute.button_pressed}, "", false)
 	if OS.has_feature("web"):  # 웹에서는 파일이 1~2초 뒤에야 적힌다. 그 전에 창을 닫아도 남게 바로 적어 둔다
 		JavaScriptBridge.eval("try{localStorage.setItem('snow_picks',%s)}catch(e){}" % JSON.stringify(text))
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)

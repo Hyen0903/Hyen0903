@@ -149,11 +149,23 @@ func snowglobe() -> void:
 	var main: Control = load("res://snow/main.gd").new()  # 분위기 단추: 잠긴 것은 여는 법을 알려 줄 수 있어야 한다
 	main.rules = r
 	for group in ["음악", "내리는 것", "손장난"]:
-		for name in main.moods[group][0].slice(0 if group == "손장난" else 2 if group == "음악" else 1):
+		for name in main.moods[group][0].filter(func(n): return n not in ["노래", "다 같이", "오르골", "눈"]):
 			var way: Array = main.way(group, name)
 			check(way.size() > 0 and way.all(func(n): return r.id_of.has(n)), "%s %s: 여는 재료를 안다 %s" % [group, name, way])
 	check(r.game.guide.size() == 5, "하는 법이 다섯 장")
 	main.free()
+	var band := Band.new()
+	band.on = ["오르골", "피아노"]
+	band.lead = "노래"
+	check(band.voices() == {"노래": 0.0}, "노래를 트는 동안 악기는 쉰다")
+	band.guest = "북"
+	check(band.voices() == {"노래": -60.0, "북": 5.0}, "악기를 건드리면 노래가 잠깐 비킨다")
+	band.guest = ""
+	band.lead = ""
+	check(band.voices() == {"오르골": 0.0, "피아노": 0.0}, "다 같이")
+	band.lead = "피아노"
+	check(band.voices() == {"오르골": -14.0, "피아노": 5.0}, "하나를 앞세움")
+	band.free()
 	for name in Band.PARTS:
 		check(load("res://snow/music/%s.ogg" % Band.PARTS[name]).loop and is_equal_approx(load("res://snow/music/%s.ogg" % Band.PARTS[name]).get_length(), load("res://snow/music/musicbox.ogg").get_length()), name + ": 길이가 같고 되풀이된다")
 	for c in r.combos.values() + r.at.values():
