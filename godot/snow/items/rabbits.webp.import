@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/rabbits.webp-cd6f1747c9d9b1269b107331c1c5ca2d
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

@@ -28,6 +28,10 @@ var push := Vector2.ZERO  # 건드렸을 때 잠깐 움직이는 만큼
 var turn := 0.0
 var swell := 1.0
 
+var last := []  # 지난번에 놓은 모습
+var lively := false  # 가만히 두어도 움직이는 연출이 있다
+
+static var stirred := true  # 유리 안에 다시 그릴 것이 생겼다
 static var soft: Texture2D  # 그림자와 불빛에 쓰는 둥근 번짐
 static var moods := {}
 static var mids := {}  # 그림의 평균 밝기
@@ -100,6 +104,8 @@ func _init() -> void:
 
 func setup(new_spec: Dictionary) -> void:
 	spec = new_spec
+	last = []
+	lively = ["돌기", "흔들", "뛰기", "날기", "일렁", "소용돌이", "빛", "빛살"].any(func(k): return spec.fx.has(k))
 	art.texture = pic(spec.pic)
 	glow.modulate = Color(spec.fx["빛"][2] if spec.fx.has("빛") else "ffffff00") * Color(1, 1, 1, 0.45 if look in [3, 6] else 1.0)
 	beam.visible = spec.fx.has("빛살")
@@ -233,7 +239,12 @@ func place() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
-	if spec:
+	if not spec:
+		return
+	var now := [spot, push, turn, swell, small, flip, modulate, glow.modulate, host.last if host else null]
+	if now != last or lively or host and host.lively:
+		last = now
+		stirred = true
 		place()
 
 

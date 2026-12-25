@@ -122,6 +122,17 @@ func snowglobe() -> void:
 		for ch in RegEx.create_from_string("(?m)(^|\\s)#.*").sub(code, "", true):  # 주석은 화면에 안 나온다
 			if ch.unicode_at(0) > 32 and not font.has_char(ch.unicode_at(0)):
 				check(false, "글꼴에 없는 글자: %s '%s'" % [file, ch])
+	var still := Piece.new()
+	root.add_child(still)
+	still.setup({"pic": "deer", "zone": "stand", "chapter": 1, "on": [], "over": [], "fx": {}, "lit": [], "tones": [], "tint": Color.WHITE, "tag": "", "size": 0.3, "mood": {"soil": Color.WHITE}})
+	still._process(0.1)
+	Piece.stirred = false
+	still._process(0.1)
+	check(not Piece.stirred, "가만히 있으면 다시 그리지 않음")
+	still.push.y = -9
+	still._process(0.1)
+	check(Piece.stirred, "움직이면 다시 그림")
+	still.free()
 	check(r.boxes.size() == 6 and load("res://snow/main.gd").LOOKS.size() == 6 and range(1, 7).all(func(i): return FileAccess.file_exists("res://snow/ui/box-%d.webp.import" % i)), "상자 여섯 개에 화풍과 그림이 있음")
 	for c in r.at.values():
 		check(c.has("fate") != c.row.has("ending"), "운세가 있음: " + c.id)

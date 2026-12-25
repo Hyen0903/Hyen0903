@@ -1,7 +1,7 @@
 [gd_resource type="Theme" load_steps=4 format=3]
 
-[ext_resource type="FontFile" path="res://ui/gaegu-korean-700-normal.woff2" id="1"]
-[ext_resource type="FontFile" path="res://ui/gaegu-latin-700-normal.woff2" id="2"]
+[ext_resource type="FontFile" path="res://ui/gaegu-korean.ttf" id="1"]
+[ext_resource type="FontFile" path="res://ui/gaegu-latin.ttf" id="2"]
 
 [sub_resource type="FontVariation" id="f"]
 fallbacks=Array[Font]([ExtResource("2")])

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://baqtcf2uotghl"
-path="res://.godot/imported/gaegu-latin-700-normal.woff2-9ebee802d9b6c7e58b2b67953cbfeb1e.fontdata"
+uid="uid://cx2nfiuh7omb0"
+path="res://.godot/imported/gaegu-korean.ttf-f232dd93ba164470b175c9311dfb37dc.fontdata"
 
 [deps]
 
-source_file="res://ui/gaegu-latin-700-normal.woff2"
-dest_files=["res://.godot/imported/gaegu-latin-700-normal.woff2-9ebee802d9b6c7e58b2b67953cbfeb1e.fontdata"]
+source_file="res://ui/gaegu-korean.ttf"
+dest_files=["res://.godot/imported/gaegu-korean.ttf-f232dd93ba164470b175c9311dfb37dc.fontdata"]
 
 [params]
 

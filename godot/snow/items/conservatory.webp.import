@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/conservatory.webp-a8d8335c0f08d1e0860a2ec38ba
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

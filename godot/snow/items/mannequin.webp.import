@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/mannequin.webp-4392bd95fcea886bbfa578f67f0c35
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

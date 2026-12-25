@@ -279,7 +279,7 @@ for _n, _f in {'oar': ('wave', (1040, 520, 170, 110)), 'fuji': ('wave', (820, 55
     'glass': ('vanitas', (1080, 570, 200, 170)), 'chair': ('shore', (960, 650, 150, 120)), 'sails': ('shore', (415, 335, 120, 85)), 'horn': ('show', (648, 330, 130, 260)), 'gaslight': ('show', (640, 20, 660, 75)), 'seat': ('cards', (650, 655, 170, 85)), 'bluff': ('cards', (680, 420, 200, 200))}.items(): L[_n] = lambda f=_f: spot(*f)
 for _n, _f in {'foam': ('wave', (620, 190, 170, 130)), 'wheat': ('harvest', (640, 330, 270, 80)), 'lampoil': ('vanitas', (275, 215, 180, 110)), 'flags': ('shore', (358, 78, 95, 62), (925, 92, 90, 66)), 'dots': ('show', (475, 175, 140, 150)), 'pipes': ('cards', (815, 122, 110, 70))}.items(): L[_n] = lambda f=_f: spots(*f, gone=True)
 
-FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../godot/ui/gaegu-korean-700-normal.woff2')
+FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../godot/ui/gaegu-korean.ttf')
 def write(a, x, y, text, size, col=(.16, .15, .22), k=.92):  # 종이 조각 a 위에 글씨
     m = Image.new('L', a.shape[1::-1]); ImageDraw.Draw(m).text((x, y), text, font=ImageFont.truetype(FONT, size), fill=255); m = np.asarray(m, np.float32)[..., None] / 255 * k
     a[..., :3] = a[..., :3] * (1 - m) + np.array(col, np.float32) * m; return a

@@ -25,7 +25,7 @@ renderer/rendering_method.mobile="gl_compatibility"
 [importer_defaults]
 
 texture={
-"compress/lossy_quality": 0.85,
+"compress/lossy_quality": 0.7,
 "compress/mode": 1,
 "mipmaps/generate": true
 }

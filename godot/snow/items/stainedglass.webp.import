@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/stainedglass.webp-6f23a585c1f2d204deb08b2913d
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

@@ -65,7 +65,12 @@ def far(i, c):
         a = a * m[..., None] + clean * (1 - m[..., None]); m = np.maximum(m, n)
     out = np.dstack([a, m])[pct(p['box'], h, w)]; h, w = out.shape[:2]; y, x = np.mgrid[:h, :w]; x = x / w; y = y / h; q = p.get('side', .07)
     e = np.minimum(np.minimum(x, 1 - x) / q - (1 - y) * .5, y / .03) + (c.noise(h, w, 4) * .5 + c.noise(h, w, 18) * .5) * .3; out[..., 3] *= np.clip((e - .35) / .15, 0, 1)  # 옆과 위가 칼로 자른 듯하지 않게
-    out[..., 3] *= np.clip(((1 - y) + c.noise(h, w, w / 45) * .012 - .01) / .08, 0, 1); return out
+    out[..., 3] *= np.clip(((1 - y) + c.noise(h, w, w / 45) * .012 - .01) / .08, 0, 1); return crumbs(out)
+
+
+def crumbs(a):  # 풍경에서 떨어져 하늘에 떠 있는 부스러기를 치운다. 잔가지처럼 가까이 붙은 것은 둔다
+    r = max(3, a.shape[1] // 180); _, l, s, _ = cv2.connectedComponentsWithStats(cv2.dilate((a[..., 3] > .3).astype(np.uint8), np.ones((r, r), np.uint8)))
+    a[..., 3] *= cv2.dilate(((l > 0) & (s[l, 4] > s[1:, 4].max() * .04)).astype(np.uint8), np.ones((r, r), np.uint8)); return a
 
 
 def birches(c):  # 원화는 좁고 길다. 작게 뒤집은 한 무리를 뒤에 더 세운다

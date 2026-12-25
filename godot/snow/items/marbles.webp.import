@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/marbles.webp-3b7c6e30483ef83135e32789b2e7748f
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

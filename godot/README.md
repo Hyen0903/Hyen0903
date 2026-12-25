@@ -65,6 +65,11 @@ max=1
 - 제목, 시작 점수: `scenario/game.cfg`
 - 규칙 테스트(`test_scenario/`는 테스트용이라 게임에 안 나옵니다): `godot --headless --path . -s test.gd`
 - 실행 파일 만들기: 프로젝트 > 내보내기 > Windows (다른 게임은 "Windows 안개 탓", "Windows 빈 스노볼"). 설정(`export_presets.cfg`)은 들어 있고, 내보내기 템플릿만 처음 한 번 받으면 됩니다.
+- 웹판을 가볍게: 빈 스노볼 웹판은 안 쓰는 기능을 뺀 고도로 돌립니다(엔진 압축본 9.4MB → 6.3MB). 고도에서 그냥 내보내면 보통 엔진이 들어가고, 그래도 똑같이 돌아갑니다. 가벼운 엔진은 고도 4.4.1 소스에서 아래처럼 만들고, 나온 zip을 웹 내보내기 설정의 Custom Template(Release)에 넣으면 됩니다. 3D나 다른 모듈(노이즈, 타일맵 등)을 쓰기 시작하면 빼 둔 것을 다시 넣어야 합니다.
+
+      scons platform=web target=template_release threads=no lto=full optimize=size disable_3d=yes modules_enabled_by_default=no graphite=no builtin_certs=no \
+        module_gdscript_enabled=yes module_freetype_enabled=yes module_ogg_enabled=yes module_vorbis_enabled=yes module_webp_enabled=yes \
+        module_regex_enabled=yes module_svg_enabled=yes module_text_server_adv_enabled=yes
 - 그림은 미술관 공개 원화를 오려 만들었습니다. 다시 만드는 법: `../art/collage/README.md`
 
 ## 빈 스노볼 고치기
@@ -96,7 +101,7 @@ max=1
 - `fade=0.1`: 결말에서 재료를 이만큼만 남기고 흐린다 (1이면 그대로)
 - `req=["깊은 잠"]`: id 말고 조합 이름도 조건으로 쓸 수 있음
 
-재료를 새로 넣으려면 그림이 두 장 필요합니다. `snow/items/id.webp`(배경이 투명한 그림)와 `snow/thumbs/id.webp`(상자에 보이는 작은 그림).
+재료를 새로 넣으려면 그림이 두 장 필요합니다. `snow/items/id.webp`(배경이 투명한 그림)와 `snow/thumbs/id.webp`(상자에 보이는 작은 그림). 넣고 나면 고도가 품질 0.7로 압축합니다(`project.godot`의 `importer_defaults`). 그림이 뭉개져 보이면 고도의 가져오기 탭에서 그 그림만 Lossy Quality를 올리면 됩니다.
 
 하늘과 풍경은 겹쳐 보이는 순서가 정해져 있습니다. 하늘, 구름과 무지개, 먼 풍경, 땅 순으로 앞에 옵니다. 먼 풍경은 발치가 늘 땅에 가려집니다. 그래서 `back` 그림에는 하늘만 있어야 하고(아래 3할은 땅 색으로 채웁니다), `far` 그림은 제 하늘을 투명하게 지워야 합니다. 안 그러면 하늘 위에 하늘이 겹칩니다.
 

@@ -131,14 +131,18 @@ func choose(n: int) -> void:
 func dress() -> void:
 	var look: Dictionary = LOOKS[maxi(rules.box, 1) - 1]
 	%Globe.dress(maxi(rules.box, 1))
+	%Split.visible = rules.box > 0  # 상자를 고르기 전에는 뒤 화면을 그리지 않는다. 그만큼 빨리 켜진다
 	%Ground.material.set_shader_parameter("page", Color(look.page))
-	theme.set_color("font_color", "Label", Color(look.ink))
+	var worn := theme  # 벗어 놓고 고친다. 입은 채 고치면 색 하나마다 화면 전체를 다시 짠다
+	theme = null
+	worn.set_color("font_color", "Label", Color(look.ink))
 	%RowText.add_theme_color_override("font_color", Color(look.dim))
 	%Points.add_theme_color_override("font_color", Color(look.gold))
 	for state in ["", "hover_"]:
-		theme.set_color("font_color" if state == "" else "font_hover_color", "Button", Color(look.get("letters", look.ink)))
-	theme.get_stylebox("normal", "Button").bg_color = Color(look.button)
-	theme.get_stylebox("hover", "Button").bg_color = Color(look.button).lightened(0.12)
+		worn.set_color("font_color" if state == "" else "font_hover_color", "Button", Color(look.get("letters", look.ink)))
+	worn.get_stylebox("normal", "Button").bg_color = Color(look.button)
+	worn.get_stylebox("hover", "Button").bg_color = Color(look.button).lightened(0.12)
+	theme = worn
 	if rules.box:
 		%Box.text = rules.boxes[rules.box - 1].title
 

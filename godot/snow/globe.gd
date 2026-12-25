@@ -63,6 +63,7 @@ func _ready() -> void:
 		canvas.material.shader = preload("res://snow/grain.gdshader") if v == grain else preload("res://snow/strokes.gdshader")
 		v.add_child(canvas)
 	paint.get_child(0).material.set_shader_parameter("grain", grain.get_texture())
+	world.child_exiting_tree.connect(func(_gone): Piece.stirred = true)
 	pad.size = Vector2i(512, 512)
 	pad.transparent_bg = true
 	fog.size = pad.size
@@ -103,6 +104,7 @@ func _ready() -> void:
 func dress(look: int) -> void:
 	Piece.look = look
 	view.texture = (paint if look == 1 else world).get_texture()
+	Piece.stirred = true
 	snow.look = look
 
 
@@ -178,6 +180,7 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 			places.erase(id)
 	var leaving := now == chapter
 	chapter = now
+	Piece.stirred = true
 	empty.texture = Piece.pic("empty%d" % now)
 	Piece.dress(empty.material, 0, "empty%d" % now)
 	empty.material.set_shader_parameter("indoor", now == 2)
@@ -323,7 +326,9 @@ func _process(delta: float) -> void:
 	rest -= delta
 	dry -= delta
 	lagging = lerpf(lagging, delta, 0.1)
-	if dry < 0:  # 그리는 일이 무거워서 유리 안은 초당 30번, 유화는 20번만 그린다. 느린 기기에서는 더 뜸하게 그려서 눈과 흔들림을 살린다
+	# 유리 안은 움직인 것이 있을 때만 초당 30번, 유화는 20번 그린다. 느린 기기에서는 더 뜸하게 그려서 눈과 흔들림을 살린다
+	if is_visible_in_tree() and dry < (0.0 if Piece.stirred else -0.07 if Piece.look == 5 and chapter != 2 else -INF):  # 밤하늘의 별은 늘 깜박인다
+		Piece.stirred = false
 		dry = maxf(0.05 if Piece.look == 1 else 0.033, lagging * 4.0 if lagging > 0.03 else 0.0)
 		for v in [world, grain, paint] if Piece.look == 1 else [world]:
 			v.render_target_update_mode = SubViewport.UPDATE_ONCE
