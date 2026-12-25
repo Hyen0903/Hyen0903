@@ -82,7 +82,7 @@ static func dress(m: ShaderMaterial, role: int, name: String) -> void:
 ## 그림의 가로줄마다 평균색. [0]이 맨 위, [-1]이 맨 아래. 투명한 데는 치지 않는다
 static func mood(name: String) -> Array:
 	if not moods.has(name):
-		var img := pic(name).get_image()
+		var img: Image = pic(name).get_image().duplicate()  # 화면 없이 돌 때는 원본이 나와서, 그대로 줄이면 그림이 망가진다
 		img.clear_mipmaps()
 		img.premultiply_alpha()
 		while mini(img.get_width(), img.get_height()) > 7:
@@ -104,7 +104,7 @@ static func mood(name: String) -> Array:
 static func busy(name: String, size: float, back := false) -> Array:
 	var key := "%s %.2f" % [name, size]
 	if not rough.has(key):
-		var img := pic(name).get_image()
+		var img: Image = pic(name).get_image().duplicate()  # 화면 없이 돌 때는 원본이 나와서, 그대로 줄이면 그림이 망가진다
 		img.clear_mipmaps()
 		img.convert(Image.FORMAT_RGBA8)
 		var k := size * CELLS * 4.0 / maxf(img.get_width(), img.get_height())
@@ -310,6 +310,8 @@ func place() -> void:
 		var p := Vector2(cos(a), sin(a)) * 0.8
 		now = view(spec.zone, Vector2(0.5 + RX * p.x, g.x + g.y * p.y), p.y, yaw)
 		back = spin(Vector2(-sin(a), cos(a)), yaw).x > 0
+	if spec.zone in ["stand", "air", "wall", "table"] and not spec.on:  # 아이가 붙인 것처럼 저마다 조금 기운다
+		rot += (hash(id) % 100 / 100.0 - 0.5) * 0.1
 	if fx.has("흔들"):
 		rot += sin(t * 1.8) * 0.045
 	if fx.has("뛰기"):

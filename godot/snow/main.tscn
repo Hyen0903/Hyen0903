@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://snow/main.gd" id="1"]
 [ext_resource type="Theme" path="res://snow/theme.tres" id="2"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://snow/globe.gd" id="4"]
 [ext_resource type="Script" path="res://snow/scribble.gd" id="5"]
 [ext_resource type="Script" path="res://snow/guide.gd" id="6"]
+[ext_resource type="Script" path="res://snow/scrap.gd" id="7"]
 
 [sub_resource type="ShaderMaterial" id="page"]
 shader = ExtResource("3")
@@ -105,6 +106,8 @@ toggle_mode = true
 
 [node name="Note" type="PanelContainer" parent="Margin/Split/Left"]
 unique_name_in_owner = true
+script = ExtResource("7")
+tapes = 2
 layout_mode = 2
 
 [node name="Say" type="Label" parent="Margin/Split/Left/Note"]
@@ -114,6 +117,12 @@ theme_type_variation = &"Paper"
 custom_minimum_size = Vector2(0, 82)
 vertical_alignment = 1
 autowrap_mode = 3
+
+[node name="Toasts" type="Control" parent="Margin/Split/Left/Note"]
+unique_name_in_owner = true
+z_index = 5
+layout_mode = 2
+mouse_filter = 2
 
 [node name="Tray" type="VBoxContainer" parent="Margin/Split"]
 unique_name_in_owner = true
@@ -280,18 +289,6 @@ unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="Toasts" type="VBoxContainer" parent="Margin/Split/Left/Globe"]
-unique_name_in_owner = true
-z_index = 5
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_vertical = 0
-mouse_filter = 2
-theme_override_constants/separation = 8
-
 [node name="Sheet" type="ColorRect" parent="."]
 unique_name_in_owner = true
 visible = false
@@ -314,6 +311,8 @@ theme_override_constants/margin_bottom = 40
 
 [node name="Paper" type="PanelContainer" parent="Sheet/Center"]
 unique_name_in_owner = true
+script = ExtResource("7")
+tapes = 2
 layout_mode = 2
 custom_minimum_size = Vector2(0, 0)
 size_flags_horizontal = 4
@@ -422,6 +421,8 @@ script = ExtResource("6")
 
 [node name="GuidePaper" type="PanelContainer" parent="Guide"]
 unique_name_in_owner = true
+script = ExtResource("7")
+tapes = 1
 layout_mode = 0
 
 [node name="Box" type="VBoxContainer" parent="Guide/GuidePaper"]
@@ -453,6 +454,7 @@ custom_minimum_size = Vector2(0, 44)
 
 [node name="Confirm" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
+borderless = true
 title = ""
 ok_button_text = "네"
 cancel_button_text = "아니요"

@@ -10,7 +10,7 @@ const LINE := 0.62  # 땅이 시작하는 높이
 const FAR := Vector2(0.67, 0.74)  # 먼 풍경의 발치. 늘 땅에 가려져서 언덕 너머에 선 것처럼 보인다
 const AREA := {"far": Rect2(0.16, 0.69, 0.68, 0.04), "sky": Rect2(0.3, 0.24, 0.4, 0.08), "air": Rect2(0.22, 0.17, 0.56, 0.24), "wall": Rect2(0.2, 0.27, 0.6, 0.2), "hang": Rect2(0.32, 0.02, 0.36, 0.01), "flat": Rect2(0.5, 0.86, 0, 0),
 	"floor": Rect2(0.16, 0.68, 0.68, 0.13), "stand": Rect2(0.16, 0.70, 0.68, 0.21), "table": Rect2(0.2, 0.865, 0.6, 0.075), "back": Rect2(0.5, 0.5, 0, 0)}
-const SOUNDS := {"똑똑": "knock", "새": "bird", "기적": "whistle", "째깍": "tick", "반짝": "glint", "바람": "wind", "물": "water", "불": "fire", "딩": "chime"}  # 악기는 Band에 있다
+const SOUNDS := {"똑똑": "knock", "새": "bird", "기적": "whistle", "째깍": "tick", "반짝": "glint", "바람": "wind", "물": "water", "불": "fire", "딩": "chime", "착": "stick"}  # 악기는 Band에 있다
 const ROOM := {"stand": 2.1, "floor": 1.2, "table": 0.75, "far": 3.2}  # 자리마다 줄이지 않고 놓을 수 있는 너비의 합
 ## 때마다 위에서 내려오는 빛과 발치의 빛
 const HOURS := {"그대로": [Vector3(1, 1, 1), Vector3(1, 1, 1)], "아침": [Vector3(0.84, 0.93, 1.10), Vector3(1.14, 1.0, 0.88)], "해질녘": [Vector3(0.66, 0.54, 0.86), Vector3(1.16, 0.76, 0.54)], "밤": [Vector3(0.18, 0.25, 0.48), Vector3(0.30, 0.38, 0.62)]}
@@ -26,8 +26,10 @@ var yaw := 0.0:  # 유리를 돌린 각도
 		wick.queue_redraw()
 var whirl := 0.0  # 놓은 뒤에도 돌던 힘
 var aim: Tween
+var goal := 0.0  # aim이 끝나면 멈출 각도
 var turned := 0  # 끌던 쪽. 바뀌면 흔든 것이다
-var flipped := 0.0  # 끌던 쪽이 바뀐 지
+var flipped := 0.0  # 마지막으로 끈 지
+var moved := 0  # 마지막으로 끈 프레임
 var kinds: Array = ["눈"]  # 내릴 수 있는 것
 var kind := "눈":
 	set(v):
@@ -312,6 +314,8 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 			pieces[id] = p
 			p.modulate.a = 0.0
 			p.push.y = -26.0
+			p.swell = 1.2  # 손바닥으로 눌러 붙이듯이
+			p.create_tween().tween_property(p, "swell", 1.0, 0.25).set_ease(Tween.EASE_OUT)
 			p.create_tween().tween_property(p, "modulate:a", 1.0, 0.35)
 			p.create_tween().tween_property(p, "push:y", 0.0, 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		p.spot = Vector2(places[id][0], places[id][1])
@@ -326,7 +330,7 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 	for id in want:
 		pieces[id].setup(all[id])
 	if fresh.size() == 1 and fresh[0]:  # 새로 놓은 것이 보이는 데까지 돌아간다
-		turn_to(yaw + fresh[0])
+		turn_to(_facing() + fresh[0])
 	kinds = globals["내림"]
 	if kind not in kinds:
 		kind = kinds[-1]
@@ -389,15 +393,16 @@ func _small(s: Dictionary, all: Dictionary) -> float:
 	return clampf(sqrt(ROOM[s.zone] / wide), 0.68, 1.0) * (0.6 if globals.has("작게") and s.zone != "far" else 1.0)
 
 
-## 유리를 a만큼 돌렸을 때 칸마다 얼마나 복잡해 보이나. 복잡한 데에는 이미 그림이 있다
-func _crowd(others: Array, all: Dictionary, sizes: Dictionary, a: float) -> PackedFloat32Array:
+## 유리를 a만큼 돌렸을 때 칸마다 얼마나 복잡해 보이나. 복잡한 데에는 이미 그림이 있다.
+## behind는 하늘과 먼 풍경을 얼마나 칠지. 땅에 서는 것이 풍경을 조금 가리는 것은 당연하다
+func _crowd(others: Array, all: Dictionary, sizes: Dictionary, a: float, behind: float) -> PackedFloat32Array:
 	var n := Piece.CELLS
 	var map := PackedFloat32Array()
 	map.resize(n * n)
 	var backs := all.keys().filter(func(o): return all[o].zone == "back" and pieces.has(o) and pieces[o].spec)
 	var sky := Piece.busy(all[backs[0]].pic if backs else "empty%d" % chapter, 1.0, true)
 	for i in n * n:
-		map[i] = sky[1][mini((i / n) * sky[0] / n, sky[0] - 1) * sky[0] + clampi(int((1.0 - absf(fposmod((i % n + 0.5) / n - a / PI, 2.0) - 1.0)) * sky[0]), 0, sky[0] - 1)]
+		map[i] = sky[1][mini((i / n) * sky[0] / n, sky[0] - 1) * sky[0] + clampi(int((1.0 - absf(fposmod((i % n + 0.5) / n - a / PI, 2.0) - 1.0)) * sky[0]), 0, sky[0] - 1)] * behind
 	others.sort_custom(func(p, q): return Piece.DEPTH[all[p].zone] < Piece.DEPTH[all[q].zone])
 	var ground := chapter == 2
 	for o in others:
@@ -405,8 +410,9 @@ func _crowd(others: Array, all: Dictionary, sizes: Dictionary, a: float) -> Pack
 			ground = true
 			for i in range(int(LINE * n + 2) * n, n * n):
 				map[i] = 0.0
-		var least := 0.0 if all[o].zone in ["far", "sky"] else 0.7  # 밋밋한 재료도 재료다. 먼 풍경은 밋밋한 데라면 가려도 된다
-		_stamp(all[o], _frame(all[o], Vector2(places[o][0], places[o][1]), _deep(o, all), sizes[o], a), func(i, much, full): map[i] = lerpf(map[i], maxf(much, least), minf(full, 1.0)))
+		var far: bool = all[o].zone in ["far", "sky"]
+		var least := 0.0 if far else 0.7  # 밋밋한 재료도 재료다. 먼 풍경은 밋밋한 데라면 가려도 된다
+		_stamp(all[o], _frame(all[o], Vector2(places[o][0], places[o][1]), _deep(o, all), sizes[o], a), func(i, much, full): map[i] = lerpf(map[i], maxf(much * (behind if far else 1.0), least), minf(full, 1.0)))
 	var soft := map.duplicate()  # 바로 곁도 조금은 복잡하다
 	for y in range(1, n - 1):
 		for x in range(1, n - 1):
@@ -444,6 +450,7 @@ func _free_spot(id: String, s: Dictionary, all: Dictionary) -> Array:
 	var area: Rect2 = AREA[s.zone]
 	var held_pic := Piece.pic(s.pic)  # 쥐고 있지 않으면 물어볼 때마다 디스크에서 다시 읽는다
 	var small := _small(s, all)
+	var front := _facing()
 	var best := []
 	var least := 99.0
 	if s.zone in ["far", "sky"]:  # 병풍은 둘레를 나눠 선다. 새로 온 것을 가운데에 놓고 유리를 그쪽으로 돌린다
@@ -452,23 +459,23 @@ func _free_spot(id: String, s: Dictionary, all: Dictionary) -> Array:
 			var cost := absf(a) * 0.1
 			for o in others:
 				if all[o].zone == s.zone:
-					var there := atan2((places[o][0] - 0.5) / Piece.RX, -_deep(o, all)) + yaw
+					var there := atan2((places[o][0] - 0.5) / Piece.RX, -_deep(o, all)) + front
 					cost += maxf(0.0, 1.0 - absf(wrapf(there - a, -PI, PI)) / ((s.size + all[o].size) / 1.45 * PI / 2))
 			if cost < least - 0.001:
 				least = cost
 				var y: float = s.y if s.y else rng.randf_range(area.position.y, area.end.y)
-				best = [Vector2(0.5 + Piece.RX * sin(a - yaw), y), -cos(a - yaw), -a]
+				best = [Vector2(0.5 + Piece.RX * sin(a - front), y), -cos(a - front), -a]
 		return best
 	var want := remap(s.size, 0.18, 0.45, 0.7, 0.15)  # 큰 것은 가운데로, 작은 것은 둘레로. 어디서 봐도 큰 것이 앞을 안 막는다
 	var sizes := {}
 	for o in others:
 		sizes[o] = _small(all[o], all)
 	for turn in [0.0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, PI]:
-		var map := _crowd(others, all, sizes, yaw + turn)
+		var map := _crowd(others, all, sizes, front + turn, 0.35 if s.zone in ["stand", "floor", "table"] else 1.0)
 		for i in 40:
 			var v := area.position + area.size * Vector2(rng.randf(), rng.randf())
-			var to := Piece.ground(s.zone, v, rng.randf_range(-0.7, 0.3), yaw + turn)
-			var f := _frame(s, to[0], to[1], small, yaw + turn)
+			var to := Piece.ground(s.zone, v, rng.randf_range(-0.7, 0.3), front + turn)
+			var f := _frame(s, to[0], to[1], small, front + turn)
 			var on: Vector2 = (to[0] - Vector2(0.5, Piece.ring(s.zone).x)) / Vector2(Piece.RX, Piece.ring(s.zone).y)
 			var cost: float = absf(turn) * 0.12 + absf(on.length() - want) * (0.2 if s.zone == "stand" else 0.0)
 			for c in [f.position, f.end, Vector2(f.position.x, f.end.y), Vector2(f.end.x, f.position.y)]:  # 유리 가장자리에서 잘리지 않게
@@ -484,14 +491,20 @@ func _free_spot(id: String, s: Dictionary, all: Dictionary) -> Array:
 			if cost < least:
 				least = cost
 				best = [to[0], to[1], turn]
-		if least < 0.3:
+		if least < 0.5:  # 유리는 정말 비좁을 때만 돌린다
 			break
 	return best
+
+
+## 돌아가는 중이면 멈춰 설 각도
+func _facing() -> float:
+	return goal if aim and aim.is_running() else yaw
 
 
 ## 유리를 a까지 돌린다
 func turn_to(a: float) -> void:
 	whirl = 0.0
+	goal = a
 	if not is_inside_tree():
 		yaw = a
 		return
@@ -603,7 +616,7 @@ func _gui_input(event: InputEvent) -> void:
 				else:
 					tapped.emit(held.id)
 			elif dragged:
-				if not held and flipped > maxf(0.12, lagging * 3.0):
+				if not held and flipped > 0.12 and Engine.get_process_frames() - moved > 3:
 					whirl = 0.0  # 멈췄다가 놓았다
 				changed.emit()
 			dragged = false
@@ -647,3 +660,4 @@ func _gui_input(event: InputEvent) -> void:
 			if side:
 				turned = side
 			flipped = 0.0
+			moved = Engine.get_process_frames()

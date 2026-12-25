@@ -19,9 +19,10 @@ S = {
     '바람': hiss(2.2, 200, 900) * np.sin(np.pi * T(2.2) / 2.2) ** 1.5,
     '물': mix(1.6, *[(i * .11 + rng.uniform(0, .05), chirp(rng.uniform(500, 900), rng.uniform(1000, 1600), .09) * rng.uniform(.3, .8)) for i in range(12)]) + hiss(1.6, 400, 1500) * .14 * np.sin(np.pi * T(1.6) / 1.6),
     '불': mix(2, *[(rng.uniform(0, 1.8), hiss(.05, 1500, 6000) * np.exp(-T(.05) * 90) * rng.uniform(.3, 1)) for _ in range(26)]) + hiss(2, 60, 300) * .25 * np.sin(np.pi * T(2) / 2),
+    '착': mix(.22, (0, hiss(.12, 900, 5200) * np.exp(-T(.12) * 45)), (0, .6 * tone(150, .16, [(1, 1)], 40))),
     '딩': mix(1.6, (0, tone(hz(76), 1.4, BOX, 3)), (.12, tone(hz(83), 1.4, BOX, 3))),
 }
-NAME = {'똑똑': 'knock', '새': 'bird', '기적': 'whistle', '째깍': 'tick', '반짝': 'glint', '바람': 'wind', '물': 'water', '불': 'fire', '딩': 'chime'}
+NAME = {'똑똑': 'knock', '새': 'bird', '기적': 'whistle', '째깍': 'tick', '반짝': 'glint', '바람': 'wind', '물': 'water', '불': 'fire', '딩': 'chime', '착': 'stick'}
 for n, y in S.items():
     y = y / abs(y).max() * .7; y[-800:] *= np.linspace(1, 0, 800)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(R), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '3', out / f'{NAME[n]}.ogg'], input=y.astype(np.float32).tobytes(), check=True)

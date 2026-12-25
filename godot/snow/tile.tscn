@@ -1,11 +1,13 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Texture2D" path="res://snow/ui/mark.webp" id="1"]
+[ext_resource type="Script" path="res://snow/tile.gd" id="2"]
 
 [node name="Tile" type="Button"]
 custom_minimum_size = Vector2(134, 168)
 theme_type_variation = &"Tile"
 toggle_mode = true
+script = ExtResource("2")
 
 [node name="Box" type="VBoxContainer" parent="."]
 layout_mode = 1
@@ -53,6 +55,13 @@ theme_override_colors/font_color = Color(0.55, 0.42, 0.25, 1)
 theme_override_font_sizes/font_size = 19
 horizontal_alignment = 1
 text_overrun_behavior = 3
+
+[node name="Tape" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 
 [node name="Mark" type="TextureRect" parent="."]
 unique_name_in_owner = true

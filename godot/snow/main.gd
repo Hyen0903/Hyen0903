@@ -17,7 +17,7 @@ const LOOKS := [
 var moods := {
 	"때": [Globe.HOURS.keys(), "밤에는 불빛이 잘 보입니다."],
 	"등불": [Globe.LANTERNS.keys(), "끌어서 옮기면 그림자가 따라갑니다."],
-	"음악": [(["노래"] if ResourceLoader.exists(Band.SONG) else []) + ["다 같이"] + Band.PARTS.keys(), "유리에 든 악기들이 한 곡을 나눠 맡습니다."],
+	"음악": [(["노래"] if Band.has_song() else []) + ["다 같이"] + Band.PARTS.keys(), "유리에 든 악기들이 한 곡을 나눠 맡습니다."],
 	"내리는 것": [Snowfall.KINDS.keys(), "빈 공간만큼 내립니다."],
 	"손장난": [TOOLS.keys(), "조합을 찾으면 열립니다."]}
 const TOOLS := {"김에 쓰기": "김", "색 바꾸기": "색칠", "답장 쓰기": "답장"}
@@ -32,6 +32,7 @@ var found := {}  # 한 번이라도 본 조합. 처음부터 다시 해도 남�
 var read := []  # 편지를 읽은 장
 var row := 0
 var yes: Callable
+var peeling: Tween
 var seam := RegEx.create_from_string("(?<=[\\x{AC00}-\\x{D7A3}])(?=[\\x{AC00}-\\x{D7A3}.,!?])")
 
 
@@ -79,7 +80,7 @@ func _ready() -> void:
 		DisplayServer.clipboard_set(summary())
 		say("고른 결과를 복사했습니다."))
 	%Mute.toggled.connect(func(on):
-		AudioServer.set_bus_mute(0, on)
+		%Globe.band.hush(on)
 		save())
 	%Reset.pressed.connect(ask.bind("유리를 비우고 처음부터 할까요? 찾은 조합은 수첩에 남습니다.", func():
 		read = []
@@ -90,6 +91,7 @@ func _ready() -> void:
 		apply({})
 		row = 0
 		open_boxes()))
+	%Confirm.get_label().theme_type_variation = &"Paper"
 	%Confirm.confirmed.connect(func(): yes.call())
 	%Close.pressed.connect(func():
 		%Sheet.hide()
@@ -153,6 +155,8 @@ func _ready() -> void:
 	open_tab(%Things)
 	if rules.box:
 		open_row(row)
+		if picks:
+			say("하던 데서 이어집니다. 재료 %d개가 붙어 있습니다." % picks.size())
 		if not guided and not %Sheet.visible:
 			guide()
 	else:
@@ -357,7 +361,7 @@ func restore(data: Dictionary) -> void:
 		%Globe.band.lead = "" if data.lead == "다 같이" else data.lead
 	guided = data.get("guided") is bool and data.guided
 	%Mute.set_pressed_no_signal(data.get("mute") is bool and data.mute)
-	AudioServer.set_bus_mute(0, %Mute.button_pressed)
+	%Globe.band.hush(%Mute.button_pressed)
 
 
 func save() -> void:
@@ -480,6 +484,7 @@ func toggle(id: String) -> void:
 
 func apply(next: Dictionary, message := "") -> void:
 	var before := fired
+	var had := picks.size()
 	var gifts: Dictionary = rules.play(picks).free
 	picks = next
 	var now := rules.play(picks)
@@ -500,6 +505,8 @@ func apply(next: Dictionary, message := "") -> void:
 		%Globe.shake(0.7)
 	else:
 		%Globe.snow.stir(0.15)
+		if picks.size() > had:
+			%Globe.play("착")
 	save()
 
 
@@ -522,10 +529,7 @@ func peek(c: Dictionary) -> void:
 func toast(c: Dictionary, gifts: Array) -> void:
 	var t: PanelContainer = preload("res://snow/toast.tscn").instantiate()
 	%Toasts.add_child(t)
-	if %Toasts.get_child_count() > 2:  # 유리를 다 가리지 않게
-		var old := %Toasts.get_child(0)
-		%Toasts.remove_child(old)
-		old.queue_free()
+	t.rotation = randf_range(-0.012, 0.012)
 	t.get_node("%Kind").text = c.kind
 	t.get_node("%Kind").add_theme_color_override("font_color", Color(COLORS[c.kind]))
 	t.get_node("%Name").text = c.name
@@ -537,11 +541,22 @@ func toast(c: Dictionary, gifts: Array) -> void:
 		gain.append("공짜: " + rules.at[id].title)
 	t.get_node("%Gain").text = "  ".join(gain)
 	t.get_node("%Text").text = whole(c.say)
-	t.modulate.a = 0
-	var tw := t.create_tween()
-	tw.tween_property(t, "modulate:a", 1.0, 0.25)
-	tw.tween_property(t, "modulate:a", 0.0, 0.6).set_delay(5.0)
-	tw.tween_callback(t.queue_free)
+	peel()
+
+
+## 알림은 쪽지 위에 쌓이고, 맨 위부터 한 장씩 떨어진다
+func peel() -> void:
+	if peeling:
+		peeling.kill()
+	if %Toasts.get_child_count() == 0:
+		return
+	var t := %Toasts.get_child(-1)
+	peeling = create_tween()
+	peeling.tween_property(t, "modulate:a", 0.0, 0.4).set_delay(4.0)
+	peeling.tween_callback(func():
+		%Toasts.remove_child(t)
+		t.queue_free()
+		peel())
 
 
 func refresh() -> void:

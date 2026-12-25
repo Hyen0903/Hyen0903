@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=12 format=3]
+[gd_resource type="Theme" load_steps=11 format=3]
 
 [ext_resource type="FontFile" path="res://ui/gaegu-korean.ttf" id="1"]
 [ext_resource type="FontFile" path="res://ui/gaegu-latin.ttf" id="2"]
@@ -64,32 +64,11 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
-[sub_resource type="StyleBoxFlat" id="tile"]
-content_margin_left = 6.0
-content_margin_top = 6.0
-content_margin_right = 6.0
-content_margin_bottom = 6.0
-bg_color = Color(0.953, 0.925, 0.863, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="tile_on"]
-content_margin_left = 6.0
-content_margin_top = 6.0
-content_margin_right = 6.0
-content_margin_bottom = 6.0
-bg_color = Color(1, 0.965, 0.839, 1)
-border_width_left = 4
-border_width_top = 4
-border_width_right = 4
-border_width_bottom = 4
-border_color = Color(0.878, 0.647, 0.243, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+[sub_resource type="StyleBoxEmpty" id="bare"]
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
 
 [resource]
 default_font = SubResource("f")
@@ -107,12 +86,15 @@ Button/styles/disabled = SubResource("normal")
 Button/styles/focus = SubResource("focus")
 Label/colors/font_color = Color(0.945, 0.918, 0.851, 1)
 PanelContainer/styles/panel = SubResource("paper")
+AcceptDialog/styles/panel = SubResource("paper")
 Paper/base_type = &"Label"
 Paper/colors/font_color = Color(0.184, 0.227, 0.239, 1)
 RichTextLabel/colors/default_color = Color(0.184, 0.227, 0.239, 1)
 RichTextLabel/font_sizes/normal_font_size = 24
+Scrap/base_type = &"PanelContainer"
+Scrap/styles/panel = SubResource("bare")
 Tile/base_type = &"Button"
-Tile/styles/hover = SubResource("tile")
-Tile/styles/hover_pressed = SubResource("tile_on")
-Tile/styles/normal = SubResource("tile")
-Tile/styles/pressed = SubResource("tile_on")
+Tile/styles/hover = SubResource("bare")
+Tile/styles/hover_pressed = SubResource("bare")
+Tile/styles/normal = SubResource("bare")
+Tile/styles/pressed = SubResource("bare")

@@ -197,6 +197,18 @@ func snowglobe() -> void:
 			check(absf(wrapf(angles[i] - angles[k], -PI, PI)) > 0.9, "먼 풍경끼리 떨어져 선다 %.2f" % absf(wrapf(angles[i] - angles[k], -PI, PI)))
 	ring.free()
 	Piece.yaw = 0.0
+	var few: Globe = load("res://snow/globe.gd").new()  # 넉넉할 때는 유리를 괜히 돌리지 않고, 재료끼리 안 겹친다
+	root.add_child(few)
+	few._ready()
+	var some := {}
+	for id in ["moon", "snowfield", "cottage", "fir", "deer", "santa"]:
+		some[id] = 1
+		few.show_state(r, some, {}, 1)
+	check(few.yaw == 0.0, "재료가 몇 안 되면 유리가 가만히 있다")
+	var specs := few._specs(r, some, {})
+	var frame := func(id): return few._frame(specs[id], Vector2(few.places[id][0], few.places[id][1]), few.places[id][5], 1.0, 0.0)
+	check(frame.call("fir").intersection(frame.call("deer")).get_area() < frame.call("deer").get_area() * 0.25, "사슴이 전나무에 안 가린다")
+	few.free()
 	var town: Globe = load("res://snow/globe.gd").new()
 	root.add_child(town)
 	town._ready()
