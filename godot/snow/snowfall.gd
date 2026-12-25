@@ -24,7 +24,7 @@ func stir(power: float) -> void:
 		if not flakes[i] or not flakes[i].live or randf() < power * 0.5:
 			var a := randf() * TAU
 			var r := sqrt(randf()) * 330.0
-			flakes[i] = {"live": true, "at": Vector2(360, 360) + Vector2.from_angle(a) * r, "v": Vector2.ZERO, "s": randf_range(0.55, 1.25), "r": randf() * TAU, "w": randf_range(-1.6, 1.6)}
+			flakes[i] = {"live": true, "at": Vector2(360, 360) + Vector2.from_angle(a) * r, "v": Vector2.ZERO, "s": randf_range(0.55, 1.25), "r": randf() * TAU, "w": randf_range(-1.6, 1.6), "z": randf_range(-1, 1)}
 		flakes[i].v += Vector2(randf_range(-1, 1), randf_range(-1.1, 0.5)) * 330.0 * power
 	set_process(true)
 

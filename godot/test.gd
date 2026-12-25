@@ -115,7 +115,20 @@ func snowglobe() -> void:
 		var img := Piece.pic(c.id).get_image()
 		var top := range(img.get_width()).filter(func(x): return img.get_pixel(x, img.get_height() / 20).a > 0.5).size()
 		check(top < img.get_width() * 0.5, "%s: 제 하늘을 지웠다" % c.id)
-	check(Piece.DEPTH.far + int(Globe.FAR.y * 150) < Piece.DEPTH.ground and Piece.DEPTH.sky + 144 < Piece.DEPTH.far + int(Globe.FAR.x * 150), "하늘, 먼 풍경, 땅 순으로 앞에 온다")
+	check(Piece.DEPTH.sky + 60 < Piece.DEPTH.far and Piece.DEPTH.far + 60 < Piece.DEPTH.ground, "하늘, 먼 풍경, 땅 순으로 앞에 온다")
+	for zone in ["stand", "floor", "table", "air", "hang", "wall", "far", "sky"]:  # 돌린 유리에서 놓은 데가 그 자리에 보이나
+		for a in [0.0, 1.0, 2.5, -2.0]:
+			var v: Vector2 = Vector2(0.4, 0.3) if zone in ["air", "wall", "sky", "hang"] else Vector2(0.4, 0.71) if zone == "far" else Vector2(0.4, Piece.ring(zone).x + 0.01)
+			var to := Piece.ground(zone, v, 0.2, a)
+			check(Piece.view(zone, to[0], to[1], a)[0].distance_to(v) < 0.002, "%s: %.1f만큼 돌린 유리에 놓아도 손 밑에 놓인다" % [zone, a])
+	check(Piece.view("far", Vector2(0.5, 0.7), -1.0, PI)[2] == 0.0, "먼 풍경은 반대편으로 돌아가면 안 보인다")
+	var sky := Piece.busy("moon", 1.0, true)
+	var usual: Array = Array(sky[1]).slice(0, sky[0] * 28)
+	usual.sort()
+	check(sky[1][int(0.24 * sky[0]) * sky[0] + int(0.72 * sky[0])] > usual[usual.size() / 2] + 0.3, "달 언저리는 하늘의 평소보다 복잡하다")
+	var stars: Array = Array(Piece.busy("stars", 1.0, true)[1])
+	stars.sort()
+	check(stars[stars.size() / 2] < 0.05, "온통 복잡한 하늘은 빈 데로 친다")
 	var font: Font = load("res://snow/theme.tres").default_font
 	for file in DirAccess.get_files_at("res://snow"):
 		var code := FileAccess.get_file_as_string("res://snow/" + file) if file.get_extension() in ["gd", "tscn"] else ""
@@ -157,6 +170,21 @@ func snowglobe() -> void:
 	still.face([[Vector2(0.7, 0.5), 0.6, Color.WHITE]])
 	check(still.cast.skew < 0, "오른쪽 등불이면 그림자는 왼쪽")
 	still.free()
+	var ring: Globe = load("res://snow/globe.gd").new()  # 먼 풍경 넷은 둘레를 나눠 서고, 새것은 앞에 보인다
+	root.add_child(ring)
+	ring._ready()
+	var far := {}
+	for id in ["village", "snowwood", "canal", "castle"]:
+		far[id] = 1
+		ring.show_state(r, far, {}, 1)
+		var here: Array = ring.places[id]
+		check(absf(Piece.view("far", Vector2(here[0], here[1]), here[5], ring.yaw)[0].x - 0.5) < 0.02, id + ": 새로 놓은 먼 풍경이 가운데에 온다")
+	var angles := far.keys().map(func(id): return atan2(ring.places[id][0] - 0.5, -ring.places[id][5] * Piece.RX))
+	for i in 4:
+		for k in i:
+			check(absf(wrapf(angles[i] - angles[k], -PI, PI)) > 0.9, "먼 풍경끼리 떨어져 선다 %.2f" % absf(wrapf(angles[i] - angles[k], -PI, PI)))
+	ring.free()
+	Piece.yaw = 0.0
 	var town: Globe = load("res://snow/globe.gd").new()
 	root.add_child(town)
 	town._ready()

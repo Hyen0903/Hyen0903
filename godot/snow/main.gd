@@ -53,6 +53,11 @@ func _ready() -> void:
 	%Globe.tapped.connect(_on_tapped)
 	%Globe.changed.connect(save)
 	%Shake.pressed.connect(%Globe.jolt)
+	%Tidy.pressed.connect(func():
+		%Globe.tidy()
+		refresh()
+		say("그림이 덜 겹치게 자리를 다시 잡았습니다.")
+		save())
 	%Wide.toggled.connect(func(on):  # 유리만 남기고 다 치운다
 		%Tray.visible = not on
 		%Note.visible = not on
@@ -330,8 +335,9 @@ func restore(data: Dictionary) -> void:
 		read = data.read.filter(func(n): return n is float).map(func(n): return int(n))
 	if data.get("places") is Dictionary:
 		for id in data.places:
-			if data.places[id] is Array and data.places[id].size() == 5:
-				%Globe.places[id] = data.places[id]
+			var p: Variant = data.places[id]
+			if p is Array and p.size() in [5, 6] and p[0] is float and p[1] is float and p[-1] is float != (p.size() == 5) and not (p.size() == 5 and str(p[4]).ends_with("far")):  # 유리를 못 돌리던 때의 먼 풍경은 한데 몰려 있어서 자리를 새로 잡는다
+				%Globe.places[id] = p
 	for pair in [["fog", %Globe.fog], ["reply", %Draw]]:
 		if data.get(pair[0]) is Array:
 			pair[1].lines = data[pair[0]].filter(func(l): return l is Array and l.size() > 1)
@@ -343,6 +349,10 @@ func restore(data: Dictionary) -> void:
 		%Globe.lantern = data.lantern
 	if data.get("lamp") is Array and data.lamp.size() == 2 and data.lamp.all(func(n): return n is float):
 		%Globe.lamp = Vector2(data.lamp[0], data.lamp[1]).clamp(Vector2.ZERO, Vector2.ONE)
+	if data.get("lampz") is float:
+		%Globe.lampz = clampf(data.lampz, -1.0, 1.0)
+	if data.get("yaw") is float:
+		%Globe.yaw = fmod(data.yaw, TAU)
 	if Band.PARTS.has(data.get("lead")):
 		%Globe.band.lead = data.lead
 	guided = data.get("guided") is bool and data.guided
@@ -353,7 +363,7 @@ func restore(data: Dictionary) -> void:
 func save() -> void:
 	# 고른 순서가 곧 규칙이라 열쇠를 정렬하면 안 된다
 	var text := JSON.stringify({"box": rules.box, "picks": picks, "places": %Globe.places, "found": found.keys(), "read": read, "luck": rules.luck,
-		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "hour": %Globe.hour, "lantern": %Globe.lantern, "lamp": [%Globe.lamp.x, %Globe.lamp.y], "lead": %Globe.band.lead, "guided": guided, "mute": %Mute.button_pressed}, "", false)
+		"fog": %Globe.fog.lines, "reply": %Draw.lines, "fall": %Globe.kind, "hour": %Globe.hour, "lantern": %Globe.lantern, "lamp": [%Globe.lamp.x, %Globe.lamp.y], "lampz": %Globe.lampz, "yaw": fmod(%Globe.yaw, TAU), "lead": %Globe.band.lead, "guided": guided, "mute": %Mute.button_pressed}, "", false)
 	if OS.has_feature("web"):  # 웹에서는 파일이 1~2초 뒤에야 적힌다. 그 전에 창을 닫아도 남게 바로 적어 둔다
 		JavaScriptBridge.eval("try{localStorage.setItem('snow_picks',%s)}catch(e){}" % JSON.stringify(text))
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)

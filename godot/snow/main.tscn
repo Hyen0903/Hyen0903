@@ -90,6 +90,12 @@ text = "크게 보기"
 custom_minimum_size = Vector2(0, 44)
 toggle_mode = true
 
+[node name="Tidy" type="Button" parent="Margin/Split/Left/Tools"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "자리 정리"
+custom_minimum_size = Vector2(0, 44)
+
 [node name="Mute" type="Button" parent="Margin/Split/Left/Tools"]
 unique_name_in_owner = true
 layout_mode = 2

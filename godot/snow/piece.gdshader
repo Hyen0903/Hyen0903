@@ -5,6 +5,10 @@ global uniform vec3 over;  // 하늘에서 내려오는 빛
 global uniform vec3 under;  // 발치에 고이는 빛
 uniform sampler2D lamps : filter_linear, repeat_disable, hint_default_black;  // 불빛만 모은 그림
 uniform vec2 away = vec2(0.0);  // 가장 센 불빛에서 멀어지는 쪽. 0이면 화풍마다 정해 둔 쪽
+global uniform float yaw;  // 유리를 돌린 각도
+uniform sampler2D other : filter_linear_mipmap, repeat_disable;  // 하늘의 뒤쪽 폭. 없으면 앞쪽을 뒤집어 잇는다
+uniform bool paired = false;
+uniform float top = 0.62;  // 땅 그림이 시작하는 높이
 uniform int role = 3;  // 0 하늘이나 벽, 1 먼 풍경, 2 땅, 3 재료, 4 받침대
 uniform vec3 air = vec3(0.6);  // 지평선 색
 uniform vec3 soil = vec3(0.5);  // 발밑 색
@@ -38,12 +42,48 @@ vec3 vivid(vec3 c, float k) {
 	return clamp(mix(vec3(dot(c, GRAY)), c, k), 0.0, 1.0);
 }
 
-// uv에서 화면으로 off만큼 옮긴 자리를 r만큼 흐려서 읽는다. 그림 밖은 투명하다
+float fold(float x) {  // 그림을 뒤집어 가며 옆으로 잇는다
+	return 1.0 - abs(mod(x, 2.0) - 1.0);
+}
+
+// 원판에 깔린 땅. 한 장을 네 방향에서 새로 그린 것처럼 깔고, 돌리는 동안 이웃한 방향으로 넘어간다
+vec3 quarter(sampler2D tex, vec2 q, float tall, float k, float a, float lod) {
+	const vec3 DISC = vec3(0.40, 0.13, 0.80);  // 가로 반지름, 세로 반지름, 가운데 높이. Piece의 RX, RING과 같다
+	vec2 d = vec2((q.x - 0.5) / DISC.x, (top + q.y * tall - DISC.z) / DISC.y);
+	d = vec2(d.x * cos(a) + d.y * sin(a), d.y * cos(a) - d.x * sin(a));
+	float y = (DISC.z + DISC.y * d.y - top) / tall;
+	return textureLod(tex, vec2(fold(0.5 + DISC.x * d.x + mod(k, 4.0) * 0.37), 0.14 + 0.85 * fold((y - 0.14) / 0.85)), lod + abs(sin(a))).rgb;
+}
+
+// uv에서 화면으로 off만큼 옮긴 자리를 r만큼 흐려서 읽는다. 그림 밖은 투명하다. 유리를 돌리면 하늘과 땅과 받침대는 여기서 돈다
 vec4 at(sampler2D tex, vec2 texel, vec2 uv, vec2 off, float r) {
 	vec2 q = uv + off * px * texel;
-	vec4 c = textureLod(tex, q, log2(max(r * abs(px.y), 1.0)));
+	float lod = log2(max(r * abs(px.y), 1.0));
+	if (role == 0) {
+		float x = q.x - yaw / PI;
+		vec2 s = vec2(fold(x), q.y);
+		return vec4(paired && mod(x, 2.0) > 1.0 ? textureLod(other, s, lod).rgb : textureLod(tex, s, lod).rgb, 1.0);
+	}
+	if (role == 2) {
+		float k = floor(yaw / PI * 2.0 + 0.5), a = yaw - k * PI * 0.5, tall = texel.x / texel.y;
+		vec4 rim = textureLod(tex, vec2(fold(q.x - yaw / PI), q.y), lod);
+		vec3 body = quarter(tex, q, tall, k, a, lod);
+		float next = smoothstep(0.35, 0.65, abs(a) / PI * 2.0);
+		if (next > 0.0) body = mix(body, quarter(tex, q, tall, k + sign(a), a - sign(a) * PI * 0.5, lod), next);
+		return vec4(mix(rim.rgb, body, smoothstep(0.10, 0.24, q.y)), rim.a * smoothstep(0.0, max(texel.y, r * abs(px.y) * texel.y), q.y));
+	}
+	if (role == 4) {  // 무늬만 원통을 따라 돌고, 명암과 테두리는 제자리에 있다
+		float wide = mix(0.362, 0.474, smoothstep(0.2, 0.81, q.y));
+		float x = (q.x - 0.5) / wide;
+		float bow = 1.0 - min(x * x, 1.0);
+		float band = smoothstep(0.0, 0.02, q.y - 0.225 - 0.075 * bow) * smoothstep(0.0, 0.02, 0.79 + 0.035 * bow - q.y);
+		vec4 c = textureLod(tex, q, lod);
+		float s = fold(0.5 + (asin(clamp(x, -1.0, 1.0)) + yaw) / PI * 1.5) * 2.0 - 1.0;
+		return vec4(mix(c.rgb, textureLod(tex, vec2(0.5 + s * wide * 0.93, q.y), lod).rgb * (0.45 + 0.60 * sqrt(bow)), band), c.a);
+	}
+	vec4 c = textureLod(tex, q, lod);
 	vec2 e = smoothstep(vec2(0.0), max(texel, r * abs(px) * texel), q) * smoothstep(vec2(0.0), max(texel, r * abs(px) * texel), 1.0 - q);
-	return vec4(c.rgb, role == 0 ? 1.0 : c.a * e.x * e.y);
+	return vec4(c.rgb, c.a * e.x * e.y);
 }
 
 // 둘레로 r만큼 불린 윤곽. 안쪽과 먼 바깥은 재 볼 것도 없다
@@ -81,6 +121,7 @@ void fragment() {
 		uv.x += 0.02 * sin(uv.y * 14.0 - TIME * 2.2) * (0.6 + 0.4 * sin(TIME * 0.6));
 	}
 	vec2 p = uv / texel / px;  // 화면 점으로 잰 자리
+	vec2 sky = p - vec2(yaw / PI / texel.x / px.x, 0.0);  // 하늘과 같이 도는 자리
 	vec4 c = at(TEXTURE, texel, uv, vec2(0.0), 1.0);
 	float g = dot(c.rgb, GRAY);
 	vec3 amb = role == 4 ? mix(vec3(1.0), under, 0.75) : mix(over, under, smoothstep(0.12, 0.80, SCREEN_UV.y));
@@ -154,7 +195,7 @@ void fragment() {
 			c.rgb = mix(c.rgb, at(TEXTURE, texel, uv, vec2(0.0), 1.5).rgb, smoothstep(0.26, 0.42, g - mid) * low * 0.9);
 			for (int i = 0; i < 2; i++) {  // 그림에서 노란 데마다 꼬마전구를 단다
 				float cell = i == 0 ? 33.0 : 51.0;
-				vec2 q = p / cell + float(i) * 13.0;
+				vec2 q = sky / cell + float(i) * 13.0;
 				vec2 f = fract(q), id = floor(q);
 				vec2 spot = 0.28 + 0.44 * vec2(hash(id), hash(id + 7.0));
 				vec3 own = at(TEXTURE, texel, uv, (spot - f) * cell, 5.0).rgb;
@@ -198,7 +239,7 @@ void fragment() {
 			c.rgb = night + vivid(c.rgb, 1.3) * smoothstep(0.20, 0.42, up) * 0.95 + vivid(soft, 1.8) * smoothstep(0.05, 0.35, dot(soft, GRAY) - mid) * 0.35
 				+ c.rgb * smoothstep(0.26, 0.50, g - mid) * 0.75;
 			for (int i = 0; i < 2; i++) {  // 어느 하늘에나 별은 뜬다
-				vec2 q = UV / texel / px / (i == 0 ? 47.0 : 71.0) + float(i) * 13.0;
+				vec2 q = sky / (i == 0 ? 47.0 : 71.0) + float(i) * 13.0;
 				vec2 id = floor(q);
 				vec2 d = abs(fract(q) - 0.25 - 0.5 * vec2(hash(id), hash(id + 7.0))) * (i == 0 ? 47.0 : 71.0);
 				float size = 1.0 + 2.0 * pow(hash(id + 3.0), 2.0);

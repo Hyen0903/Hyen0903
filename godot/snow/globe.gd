@@ -8,14 +8,26 @@ const S := Piece.S
 ## 자리마다 알아서 놓을 때의 범위
 const LINE := 0.62  # 땅이 시작하는 높이
 const FAR := Vector2(0.67, 0.74)  # 먼 풍경의 발치. 늘 땅에 가려져서 언덕 너머에 선 것처럼 보인다
-const AREA := {"far": Rect2(0.16, 0.69, 0.68, 0.04), "sky": Rect2(0.3, 0.24, 0.4, 0.08), "air": Rect2(0.22, 0.17, 0.56, 0.24), "wall": Rect2(0.24, 0.27, 0.52, 0.2), "hang": Rect2(0.32, 0.02, 0.36, 0.01), "flat": Rect2(0.5, 0.86, 0, 0),
-	"floor": Rect2(0.18, 0.71, 0.64, 0.08), "stand": Rect2(0.18, 0.72, 0.64, 0.19), "table": Rect2(0.24, 0.88, 0.52, 0.07), "back": Rect2(0.5, 0.5, 0, 0)}
+const AREA := {"far": Rect2(0.16, 0.69, 0.68, 0.04), "sky": Rect2(0.3, 0.24, 0.4, 0.08), "air": Rect2(0.22, 0.17, 0.56, 0.24), "wall": Rect2(0.2, 0.27, 0.6, 0.2), "hang": Rect2(0.32, 0.02, 0.36, 0.01), "flat": Rect2(0.5, 0.86, 0, 0),
+	"floor": Rect2(0.16, 0.68, 0.68, 0.13), "stand": Rect2(0.16, 0.70, 0.68, 0.21), "table": Rect2(0.2, 0.865, 0.6, 0.075), "back": Rect2(0.5, 0.5, 0, 0)}
 const SOUNDS := {"똑똑": "knock", "새": "bird", "기적": "whistle", "째깍": "tick", "반짝": "glint", "바람": "wind", "물": "water", "불": "fire", "딩": "chime"}  # 악기는 Band에 있다
+const ROOM := {"stand": 2.1, "floor": 1.2, "table": 0.75, "far": 3.2}  # 자리마다 줄이지 않고 놓을 수 있는 너비의 합
 ## 때마다 위에서 내려오는 빛과 발치의 빛
 const HOURS := {"그대로": [Vector3(1, 1, 1), Vector3(1, 1, 1)], "아침": [Vector3(0.84, 0.93, 1.10), Vector3(1.14, 1.0, 0.88)], "해질녘": [Vector3(0.66, 0.54, 0.86), Vector3(1.16, 0.76, 0.54)], "밤": [Vector3(0.18, 0.25, 0.48), Vector3(0.30, 0.38, 0.62)]}
 const LANTERNS := {"끔": "00000000", "호박빛": "ffb45c", "달빛": "a9c8ff", "장밋빛": "ff9aac"}
 
-var places := {}  # id → [x, y, 뒤집음, 색, 놓인 장과 자리]
+var places := {}  # id → [x, y, 뒤집음, 색, 놓인 장과 자리, 깊이]. x, y는 유리를 돌리지 않았을 때 보이는 자리
+var yaw := 0.0:  # 유리를 돌린 각도
+	set(v):
+		for f in snow.flakes:  # 내리던 것도 같이 돈다
+			f.at.x -= f.get("z", 0.0) * Piece.RX * S * (v - yaw)
+		yaw = v
+		Piece.yaw = v
+		wick.queue_redraw()
+var whirl := 0.0  # 놓은 뒤에도 돌던 힘
+var aim: Tween
+var turned := 0  # 끌던 쪽. 바뀌면 흔든 것이다
+var flipped := 0.0  # 끌던 쪽이 바뀐 지
 var kinds: Array = ["눈"]  # 내릴 수 있는 것
 var kind := "눈":
 	set(v):
@@ -39,7 +51,8 @@ var lantern := "끔":  # 손으로 옮기는 등불의 빛깔
 		lantern = v
 		Piece.stirred = true
 		wick.queue_redraw()
-var lamp := Vector2(0.3, 0.36)  # 등불의 자리
+var lamp := Vector2(0.3, 0.36)  # 등불의 자리. 유리를 돌리지 않았을 때 보이는 데다
+var lampz := 0.3  # 등불의 깊이
 var pieces := {}  # id → Piece
 
 var lamps := SubViewport.new()  # 불빛만 모아 그리는 작은 그림. 재료들이 이걸 보고 밝아진다
@@ -64,6 +77,7 @@ var speaker := AudioStreamPlayer.new()
 var chapter := 0
 var sounds: Array = []  # 흔들면 나는 소리
 var held: Piece
+var grip := Vector2.ZERO  # 잡은 것이 가야 할 자리
 var from := Vector2.ZERO
 var dragged := false
 var carry := false  # 등불을 들고 있다
@@ -161,7 +175,7 @@ func _sky(top: Vector3, low: Vector3) -> void:
 
 ## 유리 안의 빛을 모두 모은다
 func _lights() -> Array:
-	var out := [] if lantern == "끔" else [[lamp, 0.55, Color(LANTERNS[lantern])]]
+	var out := [] if lantern == "끔" else [[_lamp(), 0.55, Color(LANTERNS[lantern])]]
 	for p in pieces.values():
 		out += p.lights()
 	return out
@@ -174,12 +188,18 @@ func _draw_flames() -> void:
 		flames.draw_texture_rect(Piece.soft, Rect2(l[0] * side - Vector2(r, r), Vector2(r, r) * 2), false, Color(l[2] * 0.4, 1.0))
 
 
+## 등불이 지금 보이는 자리
+func _lamp() -> Vector2:
+	return Piece.view("air", lamp, lampz, yaw)[0]
+
+
 func _draw_wick() -> void:
 	if lantern != "끔":
+		var at := _lamp() * S
 		var c := Color(LANTERNS[lantern])
 		for r in [58.0, 22.0]:
-			wick.draw_texture_rect(Piece.soft, Rect2(lamp * S - Vector2(r, r), Vector2(r, r) * 2), false, Color(c, 0.5 if r > 30 else 1.0))
-		wick.draw_circle(lamp * S, 7.0, Color.WHITE)
+			wick.draw_texture_rect(Piece.soft, Rect2(at - Vector2(r, r), Vector2(r, r) * 2), false, Color(c, 0.5 if r > 30 else 1.0))
+		wick.draw_circle(at, 7.0, Color.WHITE)
 
 
 func play(sound: String) -> void:
@@ -275,12 +295,15 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 				tw.chain().tween_callback(p.queue_free)
 			else:
 				p.queue_free()
+	want.sort_custom(func(a, b): return all[a].size > all[b].size)
+	var fresh := []
 	for id in want:
 		var s: Dictionary = all[id]
 		var key := "%d%s" % [s.chapter, s.zone]
 		if not places.has(id) or places[id][4] != key:
 			var at := _free_spot(id, s, all)
-			places[id] = [at.x, at.y, false, places[id][3] if places.has(id) else 0, key]
+			places[id] = [at[0].x, at[0].y, false, places[id][3] if places.has(id) else 0, key, at[1]]
+			fresh.append(at[2])
 		var p: Piece = pieces.get(id)
 		if not p:
 			p = Piece.new()
@@ -291,16 +314,19 @@ func show_state(rules: Combos, picks: Dictionary, fired: Dictionary, now: int) -
 			p.push.y = -26.0
 			p.create_tween().tween_property(p, "modulate:a", 1.0, 0.35)
 			p.create_tween().tween_property(p, "push:y", 0.0, 0.45).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		p.spot = _keep(s.zone, Vector2(places[id][0], places[id][1]))
+		p.spot = Vector2(places[id][0], places[id][1])
+		p.z = places[id][5] if places[id].size() > 5 else Piece.depth(s.zone, p.spot)
 		p.flip = places[id][2]
 		p.hue = int(places[id][3])
-		p.small = 0.6 if globals.has("작게") else 1.0
+		p.small = _small(s, all)
 	for id in want:
 		all[id].mood = (moods.road if all[id].zone == "far" else moods.lamp) if now == 3 and all[id].chapter == 3 else moods.table if all[id].zone == "table" else moods.back if all[id].zone == "back" else moods.air if all[id].zone in ["air", "hang", "sky"] else moods.near
 		pieces[id].spec = all[id]
 		pieces[id].host = pieces.get(all[id].on[0]) if all[id].on else null
 	for id in want:
 		pieces[id].setup(all[id])
+	if fresh.size() == 1 and fresh[0]:  # 새로 놓은 것이 보이는 데까지 돌아간다
+		turn_to(yaw + fresh[0])
 	kinds = globals["내림"]
 	if kind not in kinds:
 		kind = kinds[-1]
@@ -343,32 +369,143 @@ func _keep(zone: String, p: Vector2) -> Vector2:
 	return p.clamp(Vector2(0.08, FAR.x if zone == "far" else 0.05), Vector2(0.92, FAR.y if zone == "far" else 0.96))
 
 
-## 다른 것과 가장 멀리 떨어진 자리
-func _free_spot(id: String, spec: Dictionary, all: Dictionary) -> Vector2:
-	if spec.zone == "ground":
-		return Vector2(0.5, spec.y)
-	var area: Rect2 = AREA[spec.zone]
+## 이 재료가 a만큼 돌린 유리에서 차지할 네모
+func _frame(s: Dictionary, at: Vector2, deep: float, small: float, a: float) -> Rect2:
+	var v := Piece.view(s.zone, at, deep, a)
+	var tex := Piece.pic(s.pic).get_size()
+	var b: Vector2 = tex * s.size / maxf(tex.x, tex.y) * Piece.grow(s.zone, v[1]) * small * Vector2(v[2], 1.0)
+	return Rect2(v[0].x - b.x / 2, v[0].y - b.y * Piece.FOOT.get(s.zone, 1.0), b.x, b.y)
+
+
+## 자리에 비해 많이 놓으면 조금씩 작아져서 서로 비켜 준다
+func _small(s: Dictionary, all: Dictionary) -> float:
+	if s.on or not ROOM.has(s.zone):
+		return 1.0
+	var wide := 0.0
+	for o in all.values():
+		if o.zone == s.zone and o.chapter == s.chapter and not o.on and not o.gone:
+			var tex := Piece.pic(o.pic).get_size()
+			wide += o.size * tex.x / maxf(tex.x, tex.y)
+	return clampf(sqrt(ROOM[s.zone] / wide), 0.68, 1.0) * (0.6 if globals.has("작게") and s.zone != "far" else 1.0)
+
+
+## 유리를 a만큼 돌렸을 때 칸마다 얼마나 복잡해 보이나. 복잡한 데에는 이미 그림이 있다
+func _crowd(others: Array, all: Dictionary, sizes: Dictionary, a: float) -> PackedFloat32Array:
+	var n := Piece.CELLS
+	var map := PackedFloat32Array()
+	map.resize(n * n)
+	var backs := all.keys().filter(func(o): return all[o].zone == "back" and pieces.has(o) and pieces[o].spec)
+	var sky := Piece.busy(all[backs[0]].pic if backs else "empty%d" % chapter, 1.0, true)
+	for i in n * n:
+		map[i] = sky[1][mini((i / n) * sky[0] / n, sky[0] - 1) * sky[0] + clampi(int((1.0 - absf(fposmod((i % n + 0.5) / n - a / PI, 2.0) - 1.0)) * sky[0]), 0, sky[0] - 1)]
+	others.sort_custom(func(p, q): return Piece.DEPTH[all[p].zone] < Piece.DEPTH[all[q].zone])
+	var ground := chapter == 2
+	for o in others:
+		if not ground and all[o].zone not in ["far", "sky"]:  # 땅이 먼 풍경의 발치를 가린다
+			ground = true
+			for i in range(int(LINE * n + 2) * n, n * n):
+				map[i] = 0.0
+		var least := 0.0 if all[o].zone in ["far", "sky"] else 0.7  # 밋밋한 재료도 재료다. 먼 풍경은 밋밋한 데라면 가려도 된다
+		_stamp(all[o], _frame(all[o], Vector2(places[o][0], places[o][1]), _deep(o, all), sizes[o], a), func(i, much, full): map[i] = lerpf(map[i], maxf(much, least), minf(full, 1.0)))
+	var soft := map.duplicate()  # 바로 곁도 조금은 복잡하다
+	for y in range(1, n - 1):
+		for x in range(1, n - 1):
+			var i := y * n + x
+			soft[i] = maxf(map[i], (map[i - 1] + map[i + 1] + map[i - n] + map[i + n]) * 0.2)
+	return soft
+
+
+## 재료가 덮는 칸마다 todo(칸, 복잡함, 채운 정도)를 부른다
+func _stamp(s: Dictionary, f: Rect2, todo: Callable) -> void:
+	var n := Piece.CELLS
+	var g := Piece.busy(s.pic, s.size)
+	var tall: int = g[1].size() / g[0]
+	for y in range(maxi(0, int(f.position.y * n)), mini(n, ceili(f.end.y * n))):
+		var v := int(((y + 0.5) / n - f.position.y) / f.size.y * tall)
+		if v < 0 or v >= tall:
+			continue
+		for x in range(maxi(0, int(f.position.x * n)), mini(n, ceili(f.end.x * n))):
+			var u := int(((x + 0.5) / n - f.position.x) / f.size.x * g[0])
+			if u >= 0 and u < g[0]:
+				todo.call(y * n + x, g[1][v * g[0] + u], g[2][v * g[0] + u])
+
+
+func _deep(id: String, all: Dictionary) -> float:
+	return places[id][5] if places[id].size() > 5 else Piece.depth(all[id].zone, Vector2(places[id][0], places[id][1]))
+
+
+## 지금 보이는 데서 가장 덜 겹치는 자리. 마땅한 데가 없으면 유리를 돌려야 보이는 데까지 찾는다. [자리, 깊이, 돌릴 각도]
+func _free_spot(id: String, s: Dictionary, all: Dictionary) -> Array:
+	if s.zone in ["back", "ground"]:
+		return [Vector2(0.5, s.y if s.zone == "ground" else 0.5), 0.0, 0.0]
+	var others := places.keys().filter(func(o): return o != id and all.has(o) and places[o][4] and not all[o].on and not all[o].gone and all[o].chapter == s.chapter and all[o].zone not in ["back", "ground", "flat"])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(id)
-	var best := area.position
-	var score := -9.0
-	for i in 60:
-		var p := area.position + area.size * Vector2(rng.randf(), rng.randf())
-		var near := 9.0
-		for o in places:
-			if o != id and places[o][4] == "%d%s" % [spec.chapter, spec.zone] and all.has(o):
-				near = minf(near, p.distance_to(Vector2(places[o][0], places[o][1])) - all[o].size * 0.3)
-		var edge: float = (p - Vector2(0.5, 0.5 + spec.size * (0.0 if spec.zone in ["air", "sky", "wall"] else 0.4))).length() + spec.size * 0.35
-		if spec.zone == "far":
-			near -= absf(p.x - 0.5) * 0.3
-		else:
-			near -= maxf(0.0, edge - 0.48) * 6.0  # 유리 가장자리에서 잘리지 않게
-		if near > score:
-			score = near
-			best = p
-	if spec.zone == "far" and spec.y:
-		best.y = spec.y
+	var area: Rect2 = AREA[s.zone]
+	var held_pic := Piece.pic(s.pic)  # 쥐고 있지 않으면 물어볼 때마다 디스크에서 다시 읽는다
+	var small := _small(s, all)
+	var best := []
+	var least := 99.0
+	if s.zone in ["far", "sky"]:  # 병풍은 둘레를 나눠 선다. 새로 온 것을 가운데에 놓고 유리를 그쪽으로 돌린다
+		for i in 16:
+			var a := wrapf(i * PI / 8, -PI, PI)
+			var cost := absf(a) * 0.1
+			for o in others:
+				if all[o].zone == s.zone:
+					var there := atan2((places[o][0] - 0.5) / Piece.RX, -_deep(o, all)) + yaw
+					cost += maxf(0.0, 1.0 - absf(wrapf(there - a, -PI, PI)) / ((s.size + all[o].size) / 1.45 * PI / 2))
+			if cost < least - 0.001:
+				least = cost
+				var y: float = s.y if s.y else rng.randf_range(area.position.y, area.end.y)
+				best = [Vector2(0.5 + Piece.RX * sin(a - yaw), y), -cos(a - yaw), -a]
+		return best
+	var want := remap(s.size, 0.18, 0.45, 0.7, 0.15)  # 큰 것은 가운데로, 작은 것은 둘레로. 어디서 봐도 큰 것이 앞을 안 막는다
+	var sizes := {}
+	for o in others:
+		sizes[o] = _small(all[o], all)
+	for turn in [0.0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, PI]:
+		var map := _crowd(others, all, sizes, yaw + turn)
+		for i in 40:
+			var v := area.position + area.size * Vector2(rng.randf(), rng.randf())
+			var to := Piece.ground(s.zone, v, rng.randf_range(-0.7, 0.3), yaw + turn)
+			var f := _frame(s, to[0], to[1], small, yaw + turn)
+			var on: Vector2 = (to[0] - Vector2(0.5, Piece.ring(s.zone).x)) / Vector2(Piece.RX, Piece.ring(s.zone).y)
+			var cost: float = absf(turn) * 0.12 + absf(on.length() - want) * (0.2 if s.zone == "stand" else 0.0)
+			for c in [f.position, f.end, Vector2(f.position.x, f.end.y), Vector2(f.end.x, f.position.y)]:  # 유리 가장자리에서 잘리지 않게
+				cost += maxf(0.0, c.distance_to(Vector2(0.5, 0.5)) - 0.45) * 3.0
+			var sum := [0.0, 0.001]
+			_stamp(s, f, func(c, _much, full):
+				sum[0] += map[c] * full
+				sum[1] += full)
+			cost += sum[0] / sum[1]
+			for o in others:
+				if all[o].zone == s.zone:  # 발이 겹치면 어디서 봐도 포개진다
+					cost += maxf(0.0, 0.5 - Vector2((to[0].x - places[o][0]) / Piece.RX, to[1] - _deep(o, all)).length())
+			if cost < least:
+				least = cost
+				best = [to[0], to[1], turn]
+		if least < 0.3:
+			break
 	return best
+
+
+## 유리를 a까지 돌린다
+func turn_to(a: float) -> void:
+	whirl = 0.0
+	if not is_inside_tree():
+		yaw = a
+		return
+	if aim:
+		aim.kill()
+	aim = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	aim.tween_property(self, "yaw", a, 1.1)
+	aim.tween_callback(changed.emit)
+
+
+## 놓은 것들의 자리를 처음부터 다시 잡는다. 다음 show_state 때 큰 것부터 새 자리를 찾는다
+func tidy() -> void:
+	for id in places:
+		places[id][4] = ""
 
 
 func shake(power: float) -> void:
@@ -412,9 +549,18 @@ func _process(delta: float) -> void:
 		dry = maxf(0.05 if Piece.look == 1 else 0.033, lagging * 4.0 if lagging > 0.03 else 0.0)
 		for v in [world, grain, paint] if Piece.look == 1 else [world]:
 			v.render_target_update_mode = SubViewport.UPDATE_ONCE
-	if not dragged or held:
-		speed += (-lag * 160.0 - speed * 9.0) * delta
-		lag += speed * delta
+	flipped += delta
+	if absf(whirl) > 0.02 and not dragged:
+		yaw += clampf(whirl, -9.0, 9.0) * delta
+		whirl *= exp(-2.4 * delta)
+		if absf(whirl) > 3.0:
+			snow.stir(0.04)
+		if absf(whirl) <= 0.02:
+			changed.emit()
+	if not dragged or held or flipped > 0.05:
+		var step := minf(delta, 0.03)  # 화면이 느려도 용수철이 튀지 않게
+		speed += (-lag * 160.0 - speed * 9.0) * step
+		lag = (lag + speed * step).limit_length(size.x * 0.15)
 	var r := rect()
 	view.position = r.position + lag
 	view.size = r.size
@@ -435,7 +581,10 @@ func _gui_input(event: InputEvent) -> void:
 			if tool == "김":
 				fog.begin(p)
 				return
-			carry = lantern != "끔" and p.distance_to(lamp) < 0.09
+			carry = lantern != "끔" and p.distance_to(_lamp()) < 0.09
+			whirl = 0.0
+			if aim:
+				aim.kill()
 			if carry:
 				return
 			for q in pieces.values():
@@ -453,7 +602,9 @@ func _gui_input(event: InputEvent) -> void:
 					changed.emit()
 				else:
 					tapped.emit(held.id)
-			elif dragged and held:
+			elif dragged:
+				if not held and flipped > maxf(0.12, lagging * 3.0):
+					whirl = 0.0  # 멈췄다가 놓았다
 				changed.emit()
 			dragged = false
 			held = null
@@ -462,20 +613,37 @@ func _gui_input(event: InputEvent) -> void:
 			fog.extend((event.position - r.position) / r.size)
 			return
 		if carry:
-			lamp = ((event.position - r.position) / r.size - Vector2(0.5, 0.5)).limit_length(0.46) + Vector2(0.5, 0.5)
+			var to := Piece.ground("air", ((event.position - r.position) / r.size - Vector2(0.5, 0.5)).limit_length(0.46) + Vector2(0.5, 0.5), Piece.view("air", lamp, lampz, yaw)[1], yaw)
+			lamp = to[0]
+			lampz = to[1]
 			wick.queue_redraw()
 			Piece.stirred = true
 			return
 		if not dragged and event.position.distance_to(from) < 8:
 			return
-		if not dragged and held and (held.spec.zone in ["back", "ground"] or held.spec.on):
-			held = null  # 바탕을 잡으면 유리째 흔든다
+		if not dragged:
+			turned = 0
+			if held and (held.spec.zone in ["back", "ground"] or held.spec.on):
+				held = null  # 바탕을 잡으면 유리째 돌린다
+			if held:
+				grip = held.seen
 		dragged = true
 		if held:
-			held.spot = _keep(held.spec.zone, held.spot + event.relative / r.size)
-			places[held.id][0] = held.spot.x
-			places[held.id][1] = held.spot.y
-		else:
-			lag = (lag + event.relative * 0.6).limit_length(r.size.x * 0.12)
-			speed = event.velocity * 0.4
-			shake(clampf(event.relative.length() / 60.0, 0.05, 0.8))
+			grip += event.relative / r.size
+			var to := Piece.ground(held.spec.zone, _keep(held.spec.zone, grip), held.near, yaw)
+			held.spot = to[0]
+			held.z = to[1]
+			var rest_of: Array = places[held.id]
+			places[held.id] = [held.spot.x, held.spot.y, rest_of[2], rest_of[3], rest_of[4], held.z]
+		else:  # 빈 데를 끌면 돌아가고, 좌우로 빠르게 흔들거나 위아래로 흔들면 눈이 날린다
+			var pull: float = event.relative.x / r.size.x
+			yaw -= pull * 2.6
+			whirl = -event.velocity.x / r.size.x * 2.6
+			var side := signi(roundi(event.relative.x))
+			if side and turned and side != turned and absf(event.velocity.x) > r.size.x * 0.8 or absf(event.relative.y) > absf(event.relative.x) and absf(event.velocity.y) > r.size.x * 1.2:
+				lag = (lag + event.relative * 0.6).limit_length(r.size.x * 0.12)
+				speed = event.velocity * 0.4
+				shake(clampf(event.relative.length() / 40.0, 0.2, 0.9))
+			if side:
+				turned = side
+			flipped = 0.0
